@@ -4,6 +4,7 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,6 +17,15 @@ const work = path.join(extension, packaged ? ".test-package" : ".test");
 function onPath(name) {
   const folders = (process.env.PATH ?? "").split(path.delimiter).filter(path.isAbsolute);
   return folders.map((folder) => path.join(folder, name)).find((file) => existsSync(file));
+}
+
+function freePort() {
+  return new Promise((resolve) => {
+    const server = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
 }
 
 function need(file, message) {
@@ -86,6 +96,8 @@ if (packaged) {
     JSON.stringify({ name: "empty", publisher: "aql", version: "0.0.1", engines: { vscode: "*" } }),
   );
 }
+const port = await freePort();
+env.AQL_TEST_PORT = String(port);
 const { status } = spawnSync(
   code,
   [
@@ -97,6 +109,8 @@ const { status } = spawnSync(
     "--skip-welcome",
     "--skip-release-notes",
     "--disable-gpu",
+    // Lets the suite measure what is on screen. Only this computer can connect.
+    `--remote-debugging-port=${port}`,
   ],
   { env, stdio: "inherit", timeout: 150_000 },
 );

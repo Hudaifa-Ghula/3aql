@@ -8,17 +8,29 @@
 
 import * as vscode from "vscode";
 
-/** The editor marks itself with the language of its file. `&` is a class that
- *  only decorated text has, so `:not(&)` is what lets a nested rule reach the
- *  editor around it. The padding keeps text clear of the scroll bar. */
+/** The element around an editor is marked with the language of its file. `&` is
+ *  a class that only decorated text has, so `:not(&)` is what lets a nested
+ *  rule reach the editor. Lines are as wide as the frame of the editor and not
+ *  as the text, because an empty line below is as wide as its frame too. The
+ *  padding keeps text clear of the scroll bar. */
 const RULE = `none;
-  .monaco-editor[data-mode-id="aql"]:not(&) .lines-content > .view-lines > .view-line {
-    direction: rtl;
-    padding-right: 16px;
+  [data-mode-id="aql"]:not(&) {
+    .editor-scrollable { container-type: inline-size; }
+    .lines-content > .view-lines > .view-line {
+      direction: rtl;
+      width: 100cqw;
+      padding-right: 16px;
+    }
   }`;
 
-/** An empty line has nothing to align, so its cursor would stay on the left. */
-const EMPTY_LINE = "\u200b";
+/** VS Code puts the cursor of an empty line after whatever marks it, counted
+ *  from the left. A mark as wide as the line brings the cursor to the right.
+ *  It is only drawn on the screen, never written to the file. */
+const EMPTY_LINE = {
+  contentText: "\u200b",
+  width: "calc(100cqw - 16px)",
+  textDecoration: "none; display: inline-block",
+};
 
 export function rightToLeft(): vscode.Disposable {
   let shown: vscode.Disposable | undefined;
@@ -44,9 +56,7 @@ export function rightToLeft(): vscode.Disposable {
 
 function show(): vscode.Disposable {
   const layout = vscode.window.createTextEditorDecorationType({ textDecoration: RULE });
-  const empty = vscode.window.createTextEditorDecorationType({
-    before: { contentText: EMPTY_LINE },
-  });
+  const empty = vscode.window.createTextEditorDecorationType({ before: EMPTY_LINE });
   const mark = (editor: vscode.TextEditor) => {
     if (editor.document.languageId === "aql") {
       editor.setDecorations(empty, emptyLines(editor.document));

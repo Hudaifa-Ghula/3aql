@@ -59,6 +59,7 @@ fn main() {
     // `real_main` returns first, so temporary directories are cleaned up
     // before the process exits with the program's own status.
     interrupt::install();
+    interrupt::end_programs_with_this_one();
     let status = real_main(env::args_os().skip(1).collect());
     process::exit(status);
 }

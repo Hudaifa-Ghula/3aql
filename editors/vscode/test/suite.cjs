@@ -81,16 +81,21 @@ const tests = {
     assert.equal(editor.document.getText(), "متغير س = 1\n\n");
   },
 
+  /** VS Code indents a line only when it has finished coloring the lines above.
+   *  On a busy computer it can miss that moment, so this may take a second try. */
   async "indents blocks while typing"() {
-    const editor = await open("مسافات.aql", "");
-    for (const text of ["اذا صحيح", "\n", "اطبع(1)", "\n", "انهاء اذا"]) {
-      for (const character of text) {
+    const wanted = "اذا صحيح\n    اطبع(1)\nانهاء اذا";
+    let typed;
+    for (let attempt = 1; attempt <= 3 && typed !== wanted; attempt += 1) {
+      const editor = await open(`مسافات ${attempt}.aql`, "");
+      for (const character of wanted.replace(/\n +/, "\n")) {
         await vscode.commands.executeCommand("type", { text: character });
         // Accepting a suggestion is not part of this test.
         await vscode.commands.executeCommand("hideSuggestWidget");
       }
+      typed = editor.document.getText();
     }
-    assert.equal(editor.document.getText(), "اذا صحيح\n    اطبع(1)\nانهاء اذا");
+    assert.equal(typed, wanted);
   },
 
   async "offers safe edits"() {
@@ -172,6 +177,45 @@ const tests = {
     assert.equal(await findCompiler(aql, { aql, compiler: chosen }), undefined);
   },
 
+  async "lays out whole files from right to left"() {
+    const text = "متغير س = 1\n    x = 2\n\nabc\n";
+    await open("اتجاه.aql", text);
+    const other = await open("other.txt", text);
+    await vscode.window.showTextDocument(other.document, vscode.ViewColumn.Two);
+    const editor = await vscode.window.showTextDocument(
+      vscode.Uri.file(path.join(folder, "اتجاه.aql")),
+      vscode.ViewColumn.One,
+    );
+    const values = vscode.workspace.getConfiguration("aql");
+    const right = { arabic: 0, indented: 4, empty: 0, latin: 0 };
+    try {
+      await layout("aql", "right", right);
+      await layout("plaintext", "left", right);
+      await values.update("rightToLeft", false, vscode.ConfigurationTarget.Global);
+      await layout("aql", "left", right);
+      await values.update("rightToLeft", undefined, vscode.ConfigurationTarget.Global);
+      await layout("aql", "right", right);
+      // The cursor is drawn where the text is, also on an empty line.
+      for (const [line, column, from] of CURSORS) {
+        editor.selection = new vscode.Selection(line, column, line, column);
+        await cursorAt(from);
+      }
+      // Cursors also have to follow the right edge when it moves.
+      for (const [line, column, from] of [[2, 0, 0], [3, 3, 0], [1, 9, 4]]) {
+        editor.selection = new vscode.Selection(line, column, line, column);
+        await cursorAt(from);
+        for (let change = 0; change < 4; change += 1) {
+          await vscode.commands.executeCommand("workbench.action.toggleSidebarVisibility");
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          await cursorAt(from);
+        }
+      }
+    } finally {
+      await values.update("rightToLeft", undefined, vscode.ConfigurationTarget.Global);
+      await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    }
+  },
+
   async "runs programs that ask for input"() {
     const { document } = await open("إدخال.aql", 'متغير الاسم = ادخل("ما اسمك؟ ")\nاطبع("أهلا {الاسم}!")\n');
     const { output } = extensionExports();
@@ -196,9 +240,9 @@ const tests = {
   async "stops an endless program and its output"() {
     const { document } = await open("بلا نهاية.aql", "طالما صحيح\n    اطبع(1)\nانهاء طالما\n");
     const { output } = extensionExports();
-    const stop = setTimeout(() => void output.stop(), 2500);
+    const stopped = until(() => shown(output).length > 1000).then(() => output.stop());
     assert.equal(await runFile(document), undefined);
-    clearTimeout(stop);
+    await stopped;
     assert.ok(lastText.length > 1000 && lastText.length < 3_000_000, `${lastText.length}`);
     // It is a program of its own, started by `aql`.
     if (process.platform === "win32") {
@@ -291,9 +335,119 @@ let lastText = "";
 const shown = (panel) =>
   [...panel.pieces, ...panel.waiting].map(([, text]) => text).join("").replaceAll("\r\n", "\n");
 
+/** Line, column, and characters between the cursor and the right edge. Latin
+ *  letters inside a line still go from left to right. */
+const CURSORS = [
+  [0, 0, 0],
+  [0, 3, 3.2],
+  [0, 11, 10.5],
+  [1, 4, 9],
+  [1, 9, 4],
+  [2, 0, 0],
+  [3, 0, 3],
+  [3, 3, 0],
+  [4, 0, 0],
+];
+
+async function cursorAt(from) {
+  let last;
+  for (let waited = 0; waited < 3000; waited += 100) {
+    last = await measure("aql");
+    if (last !== undefined && Math.abs(last.cursor / last.character - from) < 0.8) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.fail(`the cursor is not ${from} from the right: ${JSON.stringify(last)}`);
+}
+
+/** Waits until lines start this many characters away from one side. */
+async function layout(language, side, wanted) {
+  let last;
+  for (let waited = 0; waited < 5000; waited += 100) {
+    last = await measure(language);
+    const starts = Object.values(wanted);
+    // An empty line has no text to measure when nothing marks it.
+    const right = starts.every(
+      (start, line) => last === undefined ? false : line === 2 || Math.abs(last[side][line] / last.character - start) < 0.8,
+    );
+    if (right) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.fail(`${language} does not start at the ${side}: ${JSON.stringify(last)}`);
+}
+
+/** Distances in pixels, read from the page that VS Code draws, or nothing
+ *  when the editor is not drawn yet. */
+async function measure(language) {
+  const pages = await (await fetch(`http://127.0.0.1:${process.env.AQL_TEST_PORT}/json`)).json();
+  const page = pages.find((page) => page.type === "page" && page.url.includes("workbench"));
+  const socket = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = reject;
+  });
+  const answer = new Promise((resolve) => {
+    socket.onmessage = ({ data }) => resolve(JSON.parse(data));
+  });
+  const expression = `(${inPage})(${JSON.stringify(language)})`;
+  const params = { expression, returnByValue: true };
+  socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params }));
+  const { result } = await answer;
+  socket.close();
+  assert.equal(result.exceptionDetails, undefined, JSON.stringify(result));
+  return result.result.value ?? undefined;
+}
+
+/** Runs in the page of VS Code, so it can use nothing from this file. */
+function inPage(language) {
+  const lineSelector = ".lines-content > .view-lines > .view-line";
+  const editor = [...document.querySelectorAll(`[data-mode-id="${language}"]`)].find(
+    (editor) => editor.offsetWidth > 0 && editor.querySelectorAll(lineSelector).length === 5,
+  );
+  if (editor === undefined) {
+    return null;
+  }
+  // The frame does not move with the text, which may be wider.
+  const area = editor.querySelector(".editor-scrollable").getBoundingClientRect();
+  const lines = [...editor.querySelectorAll(lineSelector)].sort(
+    (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top,
+  );
+  const visible = (line) => {
+    const range = document.createRange();
+    const texts = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    const boxes = [];
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      for (let index = 0; index < node.length; index += 1) {
+        if (!/[\s\u200b]/.test(node.data[index])) {
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          boxes.push(range.getBoundingClientRect());
+        }
+      }
+    }
+    return boxes;
+  };
+  const boxes = lines.map(visible);
+  const latin = boxes[3];
+  if (latin.length === 0) {
+    return null;
+  }
+  const padding = parseFloat(getComputedStyle(lines[0]).paddingRight);
+  const cursor = editor.querySelector(".cursors-layer .cursor").getBoundingClientRect();
+  return {
+    character: (latin.at(-1).right - latin[0].left) / latin.length,
+    left: boxes.map((line) => Math.min(...line.map((box) => box.left)) - area.left),
+    right: boxes.map((line) => area.right - padding - Math.max(...line.map((box) => box.right))),
+    cursor: area.right - padding - cursor.left,
+  };
+}
+
 async function until(condition) {
   for (let waited = 0; waited < 20_000; waited += 50) {
-    if (condition()) {
+    if (await condition()) {
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 50));

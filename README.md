@@ -25,8 +25,7 @@ The language and its tools can still change, and programs may need edits after a
 |---|---|
 | Variables, numbers, texts, conditions, loops, functions, input, conversions, absent values, lists | Working |
 | Error messages in Arabic, and as JSON for other programs | Working |
-| VS Code extension: coloring, live errors, completion, running programs | In development, and not independently reviewed yet |
-| Right-to-left editing in VS Code | **Does not work yet.** `.aql` files still appear left to right on screen |
+| VS Code extension: right-to-left editing, coloring, live errors, completion, running programs | Working in version 0.2.1, but new and not independently reviewed yet |
 | Objects | Not built yet |
 | Two-way member discovery in the editor | Not built yet |
 | Benchmarks | Not done, so there are no speed claims |
@@ -35,6 +34,7 @@ Known limits:
 
 - Only Windows (x86-64) has been tested. Linux and macOS have never been built or run.
 - Lists have a fixed length.
+- Right-to-left editing relies on a CSS rule, because VS Code has no official setting for it. A future VS Code version could break it. Arrow keys and mouse clicks in such files have had little testing by hand.
 - Functions do not see variables declared outside them.
 - Windows Terminal lays Arabic out from left to right ([known issue](https://github.com/microsoft/terminal/issues/538)), so Arabic output looks wrong there. The text itself is correct.
 
@@ -42,7 +42,7 @@ Known limits:
 
 1. Download `aql.exe` from [Releases](https://github.com/Hudaifa-Ghula/3aql/releases) and put its folder on `PATH`. The file is not signed, so Windows may warn about it.
 2. Install a C compiler, which `aql` needs to build and run programs. GCC from [w64devkit](https://github.com/skeeto/w64devkit) was used for testing. Keep it in a folder without Arabic letters in its path, then put its `bin` folder on `PATH` or set `AQL_CC` to the full path of `gcc.exe`.
-3. The VS Code extension is not in the release yet, because its right-to-left layout is still being fixed. You can build the current one from source, as described below. It contains its own copy of `aql.exe`, but not a C compiler.
+3. For VS Code, download the `.vsix` file from [Releases](https://github.com/Hudaifa-Ghula/3aql/releases) and run `code --install-extension` with its path. It contains its own copy of `aql.exe`, but not a C compiler.
 
 Finished programs run without `aql` or a C compiler.
 

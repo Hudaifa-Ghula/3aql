@@ -533,6 +533,28 @@ fn an_interrupted_build_cleans_up() {
     assert_eq!(temporary.entries(), 0);
 }
 
+/// The output ends only when no program holds the other end of the pipe.
+#[cfg(windows)]
+#[test]
+fn a_program_ends_with_the_aql_that_started_it() {
+    use std::io::Read;
+
+    let folder = Folder::new();
+    let file = folder.file("main.aql", "طالما صحيح\n    اطبع(1)\nانهاء طالما\n");
+    let mut running = aql_on("run", &file).stdout(Stdio::piped()).spawn().unwrap();
+    let mut output = running.stdout.take().unwrap();
+    output.read_exact(&mut [0; 100]).unwrap();
+    running.kill().unwrap();
+    running.wait().unwrap();
+    let (ended, wait) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        std::io::copy(&mut output, &mut std::io::sink()).unwrap();
+        ended.send(()).unwrap();
+    });
+    let result = wait.recv_timeout(std::time::Duration::from_secs(5));
+    assert!(result.is_ok(), "the program is still running");
+}
+
 #[test]
 fn shipped_examples_behave_as_documented() {
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");

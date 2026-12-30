@@ -35,6 +35,7 @@ Known limits:
 - Only Windows (x86-64) has been tested. Linux and macOS have never been built or run.
 - Lists have a fixed length.
 - Right-to-left editing relies on a CSS rule, because VS Code has no official setting for it. A future VS Code version could break it. Arrow keys and mouse clicks in such files have had little testing by hand.
+- VS Code sometimes leaves a typed `انهاء` line indented. This does not change how the program runs.
 - Functions do not see variables declared outside them.
 - Windows Terminal lays Arabic out from left to right ([known issue](https://github.com/microsoft/terminal/issues/538)), so Arabic output looks wrong there. The text itself is correct.
 

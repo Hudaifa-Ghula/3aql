@@ -25,7 +25,8 @@ The language and its tools can still change, and programs may need edits after a
 |---|---|
 | Variables, numbers, texts, conditions, loops, functions, input, conversions, absent values, lists | Working |
 | Error messages in Arabic, and as JSON for other programs | Working |
-| VS Code extension: coloring, live errors, completion, running programs, right-to-left layout | In development. Its tests pass, but the right-to-left layout has not had a final check on screen and the work has not had its independent review |
+| VS Code extension: coloring, live errors, completion, running programs | In development. Its tests pass, but it has not had its independent review |
+| Right-to-left editing in VS Code | **Does not work yet.** `.aql` files still appear left to right on screen |
 | Objects | Not built yet |
 | Two-way member discovery in the editor | Not built yet |
 | Benchmarks | Not done, so there are no speed claims |

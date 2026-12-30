@@ -1,0 +1,8 @@
+/target
+/.tools
+/editors/vscode/node_modules
+/editors/vscode/out
+/editors/vscode/*.vsix
+/editors/vscode/.test*
+/dist
+/editors/vscode/bin

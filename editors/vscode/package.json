@@ -1,0 +1,234 @@
+{
+  "name": "aql",
+  "displayName": "عقل (3aql)",
+  "description": "دعم لغة عقل: تلوين وإكمال وأخطاء بالعربية وتشغيل. Support for the 3aql language.",
+  "version": "0.2.0",
+  "publisher": "aql",
+  "private": true,
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "يعمل فحص الأخطاء والإكمال، ولا يعمل التشغيل قبل الوثوق بالمجلد."
+    },
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "التشغيل يحتاج إلى ملف محفوظ على هذا الجهاز."
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "aql",
+        "aliases": [
+          "عقل",
+          "3aql",
+          "aql"
+        ],
+        "extensions": [
+          ".aql"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "aql",
+        "scopeName": "source.aql",
+        "path": "./syntaxes/aql.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "aql",
+        "path": "./snippets/aql.json"
+      }
+    ],
+    "configuration": {
+      "title": "عقل (3aql)",
+      "properties": {
+        "aql.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "المسار الكامل لبرنامج `aql`. اتركه فارغًا لاستعمال النسخة التي تأتي مع الإضافة."
+        },
+        "aql.compiler": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "المسار الكامل لمترجم C (GCC أو Clang). اتركه فارغًا للبحث عنه في `PATH`."
+        },
+        "aql.rightToLeft": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "عرض ملفات `.aql` كلها من اليمين إلى اليسار. لا يغيّر هذا محتوى الملف."
+        },
+        "aql.shell": {
+          "type": "string",
+          "enum": [
+            "powershell",
+            "cmd"
+          ],
+          "enumDescriptions": [
+            "Windows PowerShell",
+            "CMD"
+          ],
+          "default": "powershell",
+          "scope": "machine",
+          "markdownDescription": "البرنامج الذي ينفذ الأوامر في لوحة «أوامر»."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[aql]": {
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "files.encoding": "utf8",
+        "editor.wordWrap": "on",
+        "editor.disableMonospaceOptimizations": true,
+        "editor.minimap.enabled": false,
+        "editor.stickyScroll.enabled": false,
+        "editor.guides.indentation": false
+      },
+      "terminal.integrated.gpuAcceleration": "off"
+    },
+    "commands": [
+      {
+        "command": "aql.run",
+        "category": "AQL",
+        "title": "Run / شغّل البرنامج",
+        "icon": "$(play)"
+      },
+      {
+        "command": "aql.runInTerminal",
+        "category": "AQL",
+        "title": "Run in Terminal / شغّل في نافذة الأوامر"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "aql.run",
+          "when": "resourceLangId == aql",
+          "group": "navigation@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "aql.run",
+          "when": "editorLangId == aql"
+        },
+        {
+          "command": "aql.runInTerminal",
+          "when": "editorLangId == aql"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "aql.run",
+        "key": "ctrl+f5",
+        "when": "editorLangId == aql && editorTextFocus"
+      },
+      {
+        "command": "cursorRight",
+        "key": "left",
+        "mac": "left",
+        "when": "editorTextFocus && editorLangId == aql && config.aql.rightToLeft"
+      },
+      {
+        "command": "cursorLeft",
+        "key": "right",
+        "mac": "right",
+        "when": "editorTextFocus && editorLangId == aql && config.aql.rightToLeft"
+      },
+      {
+        "command": "cursorRightSelect",
+        "key": "shift+left",
+        "mac": "shift+left",
+        "when": "editorTextFocus && editorLangId == aql && config.aql.rightToLeft"
+      },
+      {
+        "command": "cursorLeftSelect",
+        "key": "shift+right",
+        "mac": "shift+right",
+        "when": "editorTextFocus && editorLangId == aql && config.aql.rightToLeft"
+      },
+      {
+        "command": "cursorWordEndRight",
+        "key": "ctrl+left",
+        "mac": "alt+left",
+        "when": "editorTextFocus && editorLangId == aql && config.aql.rightToLeft"
+      },
+      {
+        "command": "cursorWordLeft",
+        "key": "ctrl+right",
+        "mac": "alt+right",
+        "when": "editorTextFocus && editorLangId == aql && config.aql.rightToLeft"
+      },
+      {
+        "command": "cursorWordEndRightSelect",
+        "key": "ctrl+shift+left",
+        "mac": "alt+shift+left",
+        "when": "editorTextFocus && editorLangId == aql && config.aql.rightToLeft"
+      },
+      {
+        "command": "cursorWordLeftSelect",
+        "key": "ctrl+shift+right",
+        "mac": "alt+shift+right",
+        "when": "editorTextFocus && editorLangId == aql && config.aql.rightToLeft"
+      }
+    ],
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "aql",
+          "title": "عقل",
+          "icon": "$(play)"
+        }
+      ]
+    },
+    "views": {
+      "aql": [
+        {
+          "id": "aql.output",
+          "name": "ناتج البرنامج",
+          "type": "webview",
+          "icon": "$(play)"
+        },
+        {
+          "id": "aql.commands",
+          "name": "أوامر",
+          "type": "webview",
+          "icon": "$(terminal)",
+          "when": "isWindows && isWorkspaceTrusted",
+          "visibility": "collapsed"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "npm run build && node test/run.mjs",
+    "test:package": "npm run package && node test/run.mjs --package",
+    "package": "npm run build && node package.mjs"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/vscode": "1.91",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "عقل",
+  "scopeName": "source.aql",
+  "patterns": [
+    {
+      "name": "comment.line.number-sign.aql",
+      "match": "#.*$"
+    },
+    {
+      "include": "#texts"
+    },
+    {
+      "include": "#code"
+    }
+  ],
+  "repository": {
+    "texts": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.aql",
+          "begin": "\"",
+          "end": "\"|$",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.aql"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.aql"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.aql",
+              "match": "\\\\[\"'\\\\n]|\\{\\{|\\}\\}"
+            },
+            {
+              "name": "meta.embedded.aql",
+              "begin": "\\{",
+              "end": "\\}|(?=\")|$",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.embedded.begin.aql"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.embedded.end.aql"
+                }
+              },
+              "patterns": [
+                {
+                  "name": "string.quoted.single.aql",
+                  "match": "'[^'}]*'"
+                },
+                {
+                  "include": "#code"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.aql",
+          "begin": "'",
+          "end": "'|$",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.aql"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.aql"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.aql",
+              "match": "\\\\[\"'\\\\n]|\\{\\{|\\}\\}"
+            },
+            {
+              "name": "meta.embedded.aql",
+              "begin": "\\{",
+              "end": "\\}|(?=')|$",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.embedded.begin.aql"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.embedded.end.aql"
+                }
+              },
+              "patterns": [
+                {
+                  "name": "string.quoted.double.aql",
+                  "match": "\"[^\"}]*\""
+                },
+                {
+                  "include": "#code"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "code": {
+      "patterns": [
+        {
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])(دالة)\\s+([\\p{L}\\p{N}\\p{M}_]+)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.aql"
+            },
+            "2": {
+              "name": "entity.name.function.aql"
+            }
+          }
+        },
+        {
+          "name": "storage.type.aql",
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])(?:متغير|ثابت|دالة)(?![\\p{L}\\p{N}\\p{M}_])"
+        },
+        {
+          "name": "storage.modifier.aql",
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])(?:مرجع)(?![\\p{L}\\p{N}\\p{M}_])"
+        },
+        {
+          "name": "keyword.control.aql",
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])(?:اذا|إذا|والا|وإلا|ولا|انهاء|إنهاء|طالما|كرر|مرات|من|الى|إلى|بخطوة|لكل|في|ناتج)(?![\\p{L}\\p{N}\\p{M}_])"
+        },
+        {
+          "name": "keyword.operator.word.aql",
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])(?:و|او|أو|ليس)(?![\\p{L}\\p{N}\\p{M}_])"
+        },
+        {
+          "name": "constant.language.aql",
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])(?:صحيح|خطأ|لاشيء)(?![\\p{L}\\p{N}\\p{M}_])"
+        },
+        {
+          "name": "support.function.aql",
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])(?:اطبع|اكتب|ادخل|ادخل_تلقائيا|طول|نص|عدد|عشري|منطقي|حرف)(?=\\s*\\()"
+        },
+        {
+          "name": "support.type.aql",
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])(?:عدد|عشري|منطقي|نص|حرف|قائمة)(?![\\p{L}\\p{N}\\p{M}_])"
+        },
+        {
+          "name": "entity.name.function.call.aql",
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])[\\p{L}_][\\p{L}\\p{N}\\p{M}_]*(?=\\s*\\()"
+        },
+        {
+          "name": "variable.other.aql",
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])[\\p{L}_][\\p{L}\\p{N}\\p{M}_]*"
+        },
+        {
+          "name": "constant.numeric.aql",
+          "match": "(?:[0-9٠-٩])+(?:\\.[0-9٠-٩]+)?"
+        },
+        {
+          "name": "keyword.operator.aql",
+          "match": "\\+=|->|==|!=|<=|>=|[-+*/%=<>?؟]"
+        }
+      ]
+    }
+  }
+}

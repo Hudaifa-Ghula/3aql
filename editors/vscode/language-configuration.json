@@ -1,0 +1,23 @@
+{
+  "comments": { "lineComment": "#" },
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "autoClosingPairs": [
+    ["(", ")"],
+    ["[", "]"],
+    ["{", "}"],
+    { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+    { "open": "'", "close": "'", "notIn": ["string", "comment"] }
+  ],
+  "surroundingPairs": [["(", ")"], ["[", "]"], ["{", "}"], ["\"", "\""], ["'", "'"]],
+  "wordPattern": { "pattern": "[\\p{L}\\p{N}\\p{M}_]+", "flags": "u" },
+  "indentationRules": {
+    "increaseIndentPattern": {
+      "pattern": "^\\s*(اذا|إذا|والا|وإلا|ولا|طالما|كرر|لكل|دالة)(?![\\p{L}\\p{N}\\p{M}_])",
+      "flags": "u"
+    },
+    "decreaseIndentPattern": {
+      "pattern": "^\\s*(والا|وإلا|ولا|انهاء|إنهاء)(?![\\p{L}\\p{N}\\p{M}_])",
+      "flags": "u"
+    }
+  }
+}

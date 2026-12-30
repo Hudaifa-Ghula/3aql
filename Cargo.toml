@@ -1,0 +1,16 @@
+[package]
+name = "aql"
+version = "0.1.0"
+edition = "2021"
+description = "3aql (عقل): Arabic-first language compiler"
+publish = false
+
+[lib]
+name = "aql"
+path = "src/lib.rs"
+
+[[bin]]
+name = "aql"
+path = "src/main.rs"
+
+[dependencies]

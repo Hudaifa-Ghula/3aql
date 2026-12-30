@@ -1,0 +1,13 @@
+node_modules/.bin/**
+src/**
+test/**
+tsconfig.json
+*.vsix
+.gitignore
+**/*.map
+**/*.d.ts
+**/tsconfig*.json
+**/eslint.config.js
+.test*/**
+.t.txt
+package.mjs

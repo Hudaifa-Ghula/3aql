@@ -42,7 +42,7 @@ Known limits:
 
 1. Download `aql.exe` from [Releases](https://github.com/Hudaifa-Ghula/3aql/releases) and put its folder on `PATH`. The file is not signed, so Windows may warn about it.
 2. Install a C compiler, which `aql` needs to build and run programs. GCC from [w64devkit](https://github.com/skeeto/w64devkit) was used for testing. Keep it in a folder without Arabic letters in its path, then put its `bin` folder on `PATH` or set `AQL_CC` to the full path of `gcc.exe`.
-3. For VS Code, download the `.vsix` file from the same release and run `code --install-extension` with its path. It contains its own copy of `aql.exe`, but not a C compiler.
+3. The VS Code extension is not in the release yet, because its right-to-left layout is still being fixed. You can build the current one from source, as described below. It contains its own copy of `aql.exe`, but not a C compiler.
 
 Finished programs run without `aql` or a C compiler.
 

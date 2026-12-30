@@ -62,5 +62,6 @@ cargo test --workspace
 | `src/`, `runtime/` | Compiler, language server and the C runtime |
 | `editors/vscode/` | VS Code extension |
 | `docs/` | Guides in Arabic, and the exact grammar and error codes in English |
+| `installer/` | Windows installer. Its downloads are not released yet |
 | `examples/`, `tests/` | Sample programs and tests |
 | `tools/` | Generator of `src/identifier_tables.rs` (Python 3) |

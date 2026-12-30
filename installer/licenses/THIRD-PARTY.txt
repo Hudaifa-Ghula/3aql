@@ -1,0 +1,21 @@
+3aql @AQL@ includes a C compiler made by other people
+=====================================================
+
+The folder "toolchain" is part of w64devkit @KIT@, unmodified:
+https://github.com/skeeto/w64devkit/releases/tag/v@KIT@
+
+  GCC @GCC@ and GNU binutils   GPL version 3 or later   GPL-3.0.txt
+  GCC support code (libgcc)    GPL 3 with an exception  GCC-RUNTIME-EXCEPTION.txt
+  Mingw-w64 headers, runtime   permissive licences      COPYING.MinGW-w64-runtime.txt
+
+Programs that you build with 3aql are yours. The exception for libgcc lets you
+give them any licence. Parts of the Mingw-w64 runtime are copied into them, and
+its licences ask you to include COPYING.MinGW-w64-runtime.txt when you share
+your programs.
+
+Source code
+-----------
+
+The complete source of these programs, with the patches and the build script
+used, is offered beside this download, on the same 3aql release page, in the
+file aql-toolchain-@KIT@-source.zip.

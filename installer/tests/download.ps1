@@ -14,6 +14,18 @@ function Check([string] $what, $actual, $expected) {
 # Everything but the last line, which starts the installation.
 $text = [IO.File]::ReadAllText("$PSScriptRoot\..\install.ps1")
 Invoke-Expression $text.Substring(0, $text.LastIndexOf('Install-Aql'))
+
+# Which release is chosen, from a list like the one GitHub gives, newest first.
+function New-Release([string] $tag, [string[]] $files, [bool] $draft = $false) {
+    [pscustomobject]@{ tag_name = $tag; draft = $draft; prerelease = $true; assets = @($files | ForEach-Object { [pscustomobject]@{ name = $_ } }) }
+}
+$full = 'SHA256SUMS.txt', 'aql-0.2.0-windows-x64.zip', 'aql-0.2.0-setup.exe'
+$list = @((New-Release 'draft' $full $true), (New-Release 'vscode-v0.3.0' 'aql-0.3.0.vsix'), (New-Release 'v0.2.0' $full), (New-Release 'v0.1.0' $full))
+Check 'newest release with a zip' (Select-AqlRelease $list) 'v0.2.0'
+$message = ''
+try { Select-AqlRelease @($list[1]) } catch { $message = "$_" }
+Check 'no release with a zip' ($message -like 'No 3aql release*') $true
+
 $folder = "$sandbox\aql"
 $release = "$sandbox\release"
 New-Item -ItemType Directory -Force $release | Out-Null

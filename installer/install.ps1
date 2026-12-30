@@ -6,6 +6,18 @@
 # SHA-256, unpacks it to %LOCALAPPDATA%\Programs\aql and runs setup.ps1 there.
 # Run it again to update.
 
+# The newest release that has the zip. Other releases can hold only the VS Code
+# extension, and GitHub's own "latest" leaves out pre-releases.
+function Select-AqlRelease($releases) {
+    foreach ($release in $releases) {
+        $names = @($release.assets | ForEach-Object { $_.name })
+        if (-not $release.draft -and $names -contains 'SHA256SUMS.txt' -and $names -match '^aql-[0-9.]+-windows-x64\.zip$') {
+            return $release.tag_name
+        }
+    }
+    throw 'No 3aql release has a zip for Windows yet.'
+}
+
 function Install-Aql {
     param(
         [string] $Repository = 'Hudaifa-Ghula/3aql',
@@ -24,13 +36,18 @@ function Install-Aql {
         throw "$Folder already has other files in it."
     }
 
+    if (-not $From) {
+        $releases = Invoke-RestMethod "https://api.github.com/repos/$Repository/releases?per_page=100" -UseBasicParsing
+        $tag = Select-AqlRelease $releases
+    }
+
     $temporary = Join-Path ([IO.Path]::GetTempPath()) "aql-$([guid]::NewGuid())"
     New-Item -ItemType Directory $temporary | Out-Null
     try {
         $get = {
             param($name, $target)
             if ($From) { Copy-Item -LiteralPath (Join-Path $From $name) $target }
-            else { Invoke-WebRequest "https://github.com/$Repository/releases/latest/download/$name" -OutFile $target -UseBasicParsing }
+            else { Invoke-WebRequest "https://github.com/$Repository/releases/download/$tag/$name" -OutFile $target -UseBasicParsing }
         }
         & $get 'SHA256SUMS.txt' "$temporary\sums.txt"
         $line = Get-Content "$temporary\sums.txt" | Where-Object { $_ -match '^([0-9a-f]{64})  (aql-[0-9.]+-windows-x64\.zip)$' } | Select-Object -First 1

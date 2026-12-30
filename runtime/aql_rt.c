@@ -89,11 +89,18 @@ static void aql_error_bytes(const unsigned char *data, size_t length)
 #define AQL_ERROR(message) aql_error_bytes(message, sizeof message)
 
 /* Standard output is buffered. It is flushed when the program ends, before an
- * error message, and after each statement on a console. */
+ * error message, and after each statement on a console. An editor that shows a
+ * pipe to a person sets AQL_LIVE_OUTPUT to get the same. */
 
 static unsigned char aql_buffer[65536];
 static size_t aql_buffered = 0;
 static bool aql_line_output = false;
+
+/* Called once at the start. */
+static void aql_begin_output(void)
+{
+    aql_line_output = aql_is_console(false) || getenv("AQL_LIVE_OUTPUT") != NULL;
+}
 
 static bool aql_try_flush(void)
 {

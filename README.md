@@ -51,7 +51,7 @@
 - جُرّب على ويندوز (x86-64) فقط، ويحتاج إلى مترجم C مثل GCC.
 - طول القائمة ثابت، ولا ترى الدوال المتغيرات التي خارجها.
 - نافذة Windows Terminal تعرض العربية بترتيب خاطئ. لوحة «عقل» في VS Code تعرضها بترتيبها الصحيح.
-- الإضافة جديدة ولم تُراجع مراجعة مستقلة بعد. وقد تترك سطر `انهاء` مزاحًا أحيانًا، ولا يؤثر ذلك في عمل البرنامج.
+- الإضافة جديدة ولم تُراجع مراجعة مستقلة بعد.
 
 </div>
 
@@ -79,7 +79,7 @@ The language can still change, and programs may need edits after an update.
 |---|---|
 | Variables, numbers, texts, conditions, loops, functions, input, conversions, absent values, lists | Working |
 | Error messages in Arabic, and as JSON for other programs | Working |
-| VS Code extension: right-to-left editing, coloring, live errors, completion, running programs | Working in version 0.2.1, but new and not independently reviewed yet |
+| VS Code extension: right-to-left editing, coloring, live errors, completion, running programs | Working, but new and not independently reviewed yet |
 | Objects | Not built yet |
 | Two-way member discovery in the editor | Not built yet |
 | Benchmarks | Not done, so there are no speed claims |
@@ -88,8 +88,7 @@ Known limits:
 
 - Only Windows (x86-64) has been tested. Linux and macOS have never been built or run.
 - Lists have a fixed length, and functions do not see variables declared outside them.
-- Right-to-left editing relies on a CSS rule, because VS Code has no official setting for it. A future VS Code version could break it. Arrow keys and mouse clicks in such files have had little testing by hand.
-- VS Code sometimes leaves a typed `انهاء` line indented. This does not change how the program runs.
+- Right-to-left editing relies on a CSS rule, because VS Code has no official setting for it. A future VS Code version could break it. Arrow keys and mouse clicks in such files have had little testing by a person.
 - Windows Terminal lays Arabic out from left to right ([known issue](https://github.com/microsoft/terminal/issues/538)), so Arabic output looks wrong there. The text itself is correct.
 
 ### Install on Windows

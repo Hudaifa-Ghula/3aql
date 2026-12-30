@@ -81,21 +81,42 @@ const tests = {
     assert.equal(editor.document.getText(), "متغير س = 1\n\n");
   },
 
-  /** VS Code indents a line only when it has finished coloring the lines above.
-   *  On a busy computer it can miss that moment, so this may take a second try. */
   async "indents blocks while typing"() {
-    const wanted = "اذا صحيح\n    اطبع(1)\nانهاء اذا";
-    let typed;
-    for (let attempt = 1; attempt <= 3 && typed !== wanted; attempt += 1) {
-      const editor = await open(`مسافات ${attempt}.aql`, "");
-      for (const character of wanted.replace(/\n +/, "\n")) {
-        await vscode.commands.executeCommand("type", { text: character });
-        // Accepting a suggestion is not part of this test.
-        await vscode.commands.executeCommand("hideSuggestWidget");
-      }
-      typed = editor.document.getText();
+    const wanted = [
+      "كرر 2 مرات",
+      "    اذا صحيح",
+      "        اطبع(1)",
+      "    والا",
+      "        اطبع(2)",
+      "    انهاء اذا",
+      "انهاء كرر",
+    ].join("\n");
+    const { document } = await open("مسافات.aql", "");
+    for (const character of wanted.replace(/\n +/g, "\n")) {
+      await vscode.commands.executeCommand("type", { text: character });
+      // Accepting a suggestion is not part of this test.
+      await vscode.commands.executeCommand("hideSuggestWidget");
     }
-    assert.equal(typed, wanted);
+    await until(() => document.getText() === wanted).catch(() => {});
+    assert.equal(document.getText(), wanted);
+  },
+
+  async "moves a closing word to its block"() {
+    // Typed in one go, so the rules of VS Code do not take part.
+    const editor = await open("محاذاة.aql", "اذا صحيح\n    اطبع(1)\n    ");
+    const { document } = editor;
+    await editor.edit((edit) => edit.insert(new vscode.Position(2, 4), "انهاء"));
+    await until(() => document.lineAt(2).text === "انهاء");
+  },
+
+  async "wraps selected text in quotes and brackets"() {
+    const editor = await open("تغليف.aql", "اطبع(مرحبا)\n");
+    for (const [open, close] of ['""', "''", "()", "[]", "{}"]) {
+      editor.selection = new vscode.Selection(0, 5, 0, 10);
+      await vscode.commands.executeCommand("type", { text: open });
+      assert.equal(editor.document.lineAt(0).text, `اطبع(${open}مرحبا${close})`);
+      await vscode.commands.executeCommand("undo");
+    }
   },
 
   async "offers safe edits"() {
@@ -195,11 +216,17 @@ const tests = {
       await layout("aql", "left", right);
       await values.update("rightToLeft", undefined, vscode.ConfigurationTarget.Global);
       await layout("aql", "right", right);
+      assert.equal((await measure("aql")).missed, 0, "letters the mouse cannot reach");
       // The cursor is drawn where the text is, also on an empty line.
       for (const [line, column, from] of CURSORS) {
         editor.selection = new vscode.Selection(line, column, line, column);
         await cursorAt(from);
       }
+      // A new line inside a block holds only spaces.
+      await editor.edit((edit) => edit.insert(new vscode.Position(2, 0), "    "));
+      editor.selection = new vscode.Selection(2, 4, 2, 4);
+      await cursorAt(4);
+      await editor.edit((edit) => edit.delete(new vscode.Range(2, 0, 2, 4)));
       // Cursors also have to follow the right edge when it moves.
       for (const [line, column, from] of [[2, 0, 0], [3, 3, 0], [1, 9, 4]]) {
         editor.selection = new vscode.Selection(line, column, line, column);
@@ -235,6 +262,14 @@ const tests = {
     const lines = lastText.trim().split("\n");
     assert.deepEqual(lines.slice(0, 200), Array.from({ length: 200 }, (_, index) => `${index + 1}`));
     assert.match(lines.slice(200).join("\n"), /R\d{4}/);
+  },
+
+  async "shows output while the program still works"() {
+    const { document } = await open("طويل.aql", 'اطبع("بدأ")\nطالما صحيح\nانهاء طالما\n');
+    const { output } = extensionExports();
+    const stopped = until(() => shown(output).includes("بدأ")).then(() => output.stop());
+    assert.equal(await runFile(document), undefined);
+    await stopped;
   },
 
   async "stops an endless program and its output"() {
@@ -435,6 +470,17 @@ function inPage(language) {
   if (latin.length === 0) {
     return null;
   }
+  // VS Code takes a point past the width of a line for the end of the line, and
+  // otherwise asks the page which letter is there.
+  const missed = lines.flatMap((line, index) =>
+    boxes[index].filter((box) => {
+      const [x, y] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+      const start = line.getBoundingClientRect().left;
+      const found = document.caretRangeFromPoint(x, y)?.startContainer;
+      const reached = x - start < line.firstChild.offsetWidth;
+      return !reached || found?.nodeType !== Node.TEXT_NODE || !line.contains(found);
+    }),
+  ).length;
   const padding = parseFloat(getComputedStyle(lines[0]).paddingRight);
   const cursor = editor.querySelector(".cursors-layer .cursor").getBoundingClientRect();
   return {
@@ -442,6 +488,7 @@ function inPage(language) {
     left: boxes.map((line) => Math.min(...line.map((box) => box.left)) - area.left),
     right: boxes.map((line) => area.right - padding - Math.max(...line.map((box) => box.right))),
     cursor: area.right - padding - cursor.left,
+    missed,
   };
 }
 

@@ -19,7 +19,7 @@ export function shell(settings: Settings, search: string): Program {
   const common = {
     folder: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? os.homedir(),
     // `aql` and the chosen compiler work here without further steps.
-    env: { ...environment(settings), PATH: search, AQL_LINE: line },
+    env: { ...environment(settings), PATH: search, AQL_LINE: line, AQL_LIVE_OUTPUT: "1" },
   };
   if (vscode.workspace.getConfiguration("aql").get("shell") !== "cmd") {
     return {

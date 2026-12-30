@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { LanguageClient } from "vscode-languageclient/node";
 
 import { rightToLeft } from "./direction";
+import { indentBlocks } from "./indentation";
 import { OutputView } from "./output";
 import { shell } from "./shell";
 import { environment, findAql, findCompiler, type Problem, type Settings } from "./tools";
@@ -23,6 +24,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   search = [context.asAbsolutePath("bin"), process.env.PATH ?? ""].join(path.delimiter);
   context.subscriptions.push(
     rightToLeft(),
+    indentBlocks(),
     output,
     commands,
     vscode.window.registerWebviewViewProvider("aql.output", output),
@@ -137,7 +139,7 @@ function runInPanel(aql: string, file: vscode.Uri, chosen: Settings): Promise<vo
     command: aql,
     args: ["run", file.fsPath],
     folder: path.dirname(file.fsPath),
-    env: environment(chosen),
+    env: { ...environment(chosen), AQL_LIVE_OUTPUT: "1" },
   });
 }
 

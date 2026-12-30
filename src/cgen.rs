@@ -121,7 +121,7 @@ pub fn emit(program: &Program, source: &SourceFile) -> String {
     }
     emitter.line("\nint main(void)\n{");
     emitter.depth = 1;
-    emitter.line("aql_line_output = aql_is_console(false);");
+    emitter.line("aql_begin_output();");
     emitter.line("aql_find_stack_limit();");
     emitter.block(&program.statements);
     emitter.line("aql_finish();");

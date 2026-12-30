@@ -37,6 +37,8 @@ The last command prints `12`. The tests need the C compiler.
 
 With the `gnu` Rust toolchain on Windows, set `AQL_CC` instead of putting w64devkit on `PATH`. Rust would otherwise link with that GCC, which lacks a library Rust needs (`-lgcc_eh`).
 
+With that toolchain, the path of this folder also can't contain Arabic letters: the build stops with `cannot open output file`. Your own programs can be in such folders.
+
 With a Clang that has the address and undefined-behavior sanitizers, setting `AQL_TEST_SANITIZE=1` also turns them on for the tests that check memory. The folder with the sanitizer DLL must be on `PATH`.
 
 To build the extension, install Node.js, then:

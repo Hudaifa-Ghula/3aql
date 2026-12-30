@@ -2,7 +2,7 @@
   "name": "aql",
   "displayName": "عقل (3aql)",
   "description": "دعم لغة عقل: تلوين وإكمال وأخطاء بالعربية وتشغيل. Support for the 3aql language.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "license": "MIT",
   "publisher": "aql",
   "private": true,

@@ -7,12 +7,12 @@
 ## التجهيز
 
 1. **مترجم C:** نزّل [w64devkit](https://github.com/skeeto/w64devkit) وضعه في مجلد لا يحتوي مساره على حروف عربية، لأن GCC نفسه لا يعمل من مسار عربي. أما ملفات برامجك فيمكن أن تكون في أي مجلد.
-2. **إضافة VS Code، وهي أسهل طريقة:** نزّل `aql-0.2.1.vsix` من [صفحة الإصدارات](https://github.com/Hudaifa-Ghula/3aql/releases)، ثم نفّذ في مجلد التنزيل:
+2. **إضافة VS Code، وهي أسهل طريقة:** نزّل `aql-0.2.2.vsix` من [صفحة الإصدارات](https://github.com/Hudaifa-Ghula/3aql/releases)، ثم نفّذ في مجلد التنزيل:
 
 <div dir="ltr">
 
 ```powershell
-code --install-extension aql-0.2.1.vsix
+code --install-extension aql-0.2.2.vsix
 ```
 
 </div>

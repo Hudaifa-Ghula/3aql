@@ -533,6 +533,33 @@ fn an_interrupted_build_cleans_up() {
     assert_eq!(temporary.entries(), 0);
 }
 
+/// The panel of the extension asks for this.
+#[test]
+fn live_output_is_shown_while_the_program_works() {
+    use std::io::Read;
+
+    let folder = Folder::new();
+    let source = "اطبع(\"بدأ\")\nطالما صحيح\nانهاء طالما\n";
+    let file = folder.file("main.aql", source);
+    assert!(aql_on("build", &file).output().unwrap().status.success());
+    let mut running = Command::new(folder.exe("main"))
+        .env("AQL_LIVE_OUTPUT", "1")
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut output = running.stdout.take().unwrap();
+    let (shown, wait) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = vec![0; "بدأ\n".len()];
+        output.read_exact(&mut line).unwrap();
+        shown.send(line).unwrap();
+    });
+    let line = wait.recv_timeout(std::time::Duration::from_secs(10));
+    running.kill().unwrap();
+    running.wait().unwrap();
+    assert_eq!(line.expect("nothing was shown"), "بدأ\n".as_bytes());
+}
+
 /// The output ends only when no program holds the other end of the pipe.
 #[cfg(windows)]
 #[test]

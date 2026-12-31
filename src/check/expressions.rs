@@ -85,6 +85,17 @@ impl Checker<'_> {
                 let index = self.integer_value(index, "رقم العنصر");
                 return self.index(list, index, span);
             }
+            Syntax::Property { name, object } => {
+                if let Some(error) = self.reversed(name, object, span) {
+                    self.report(error);
+                    return unknown(span);
+                }
+                let object = self.expression(object);
+                return match self.find_property(name, &object) {
+                    Some(found) => self.property_value(object, found, span),
+                    None => unknown(span),
+                };
+            }
             Syntax::Error => return unknown(span),
         };
         Expr { kind, ty, span }
@@ -169,7 +180,7 @@ impl Checker<'_> {
         }
         let ty = Type::List(Box::new(element.clone()));
         let items = if element.is_complete() {
-            self.use_list(&ty);
+            self.use_type(&ty);
             let items = items.into_iter();
             items
                 .map(|item| self.fit(item, &element, Target::Element))
@@ -191,14 +202,20 @@ impl Checker<'_> {
             Type::List(element) => (**element).clone(),
             Type::Unknown => return unknown(span),
             other => {
-                self.report(Diagnostic::error(
+                let error = Diagnostic::error(
                     "E1001",
                     list.span,
                     format!(
                         "رقم العنصر «[ ]» يُستخدم مع القوائم، وليس مع النوع «{}».",
                         other.name()
                     ),
-                ));
+                );
+                self.report(match other {
+                    Type::Class(..) => error.with_hint(
+                        "إذا كانت القائمة خاصية فاكتب الرقم بعد اسمها، مثل: درجات[0].الطالب",
+                    ),
+                    _ => error,
+                });
                 return unknown(span);
             }
         };
@@ -216,7 +233,8 @@ impl Checker<'_> {
     /// sides of `والا` have different types.
     pub(super) fn output_value(&mut self, expr: &ast::Expr) -> Expr {
         let value = self.output_side(expr);
-        self.present_value(value)
+        let value = self.present_value(value);
+        self.printable(value)
     }
 
     fn output_side(&mut self, expr: &ast::Expr) -> Expr {
@@ -509,6 +527,11 @@ impl Checker<'_> {
                 Diagnostic::error("E1001", at, "لا تُقارن القوائم مباشرة.")
                     .with_hint("قارن عناصرها واحدًا واحدًا."),
             );
+        } else if known && matches!((&left.ty, &right.ty), (Type::Class(..), Type::Class(..))) {
+            self.report(
+                Diagnostic::error("E1001", at, "لا تُقارن الكائنات مباشرة.")
+                    .with_hint("قارن خصائصها واحدة واحدة."),
+            );
         } else if known && left.ty != right.ty {
             self.report(Diagnostic::error(
                 "E1001",
@@ -620,7 +643,9 @@ impl Checker<'_> {
         let same = super::fits(&fallback, &ty) || !fallback.ty.is_complete();
         if mixed && !same {
             fallback = self.present_value(fallback);
-            if fallback.ty == Type::Unknown {
+            fallback = self.printable(fallback);
+            value = self.printable(value);
+            if fallback.ty == Type::Unknown || value.ty == Type::Unknown {
                 return unknown(span);
             }
             fallback = to_text(fallback);
@@ -725,10 +750,11 @@ impl Checker<'_> {
             "منطقي" => Type::Boolean,
             "حرف" => Type::Character,
             _ => {
+                let value = self.printable(value);
                 return Expr {
                     span,
                     ..to_text(value)
-                }
+                };
             }
         };
         let kind = match (&value.ty, &ty) {

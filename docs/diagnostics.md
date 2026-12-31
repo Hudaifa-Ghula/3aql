@@ -38,6 +38,12 @@ A code keeps its meaning between versions. C1xxx is reserved for compiler defect
 | E5006 | A way through the function gives no result | The function name, or a bare `ناتج` |
 | E5007 | Result type must be written | The function name |
 | E5008 | Wrong parameter or default value | The parameter or the default |
+| E6001 | No property with this name, or not an object | The property name, or the whole path when it is written in the wrong order |
+| E6002 | Private property used outside its class | The property name |
+| E6003 | Class contains itself, or is too large | The type of the property |
+| E6004 | Class without properties | The class name |
+| E6005 | Another `القيمة` declared in an accessor | The name |
+| E6006 | Change inside a property that has an accessor | The property name |
 | R1001 | Result too large for `عدد` | The operator |
 | R1002 | Division by zero | The operator |
 | R1003 | Result too large for `عشري` | The operator |
@@ -49,6 +55,8 @@ A code keeps its meaning between versions. C1xxx is reserved for compiler defect
 | R3002 | Number out of range | The conversion or input |
 | R3003 | End of input | The input |
 | R3004 | Input is not UTF-8 | The input |
+| R4001 | A property refused its first value | The construction |
+| R4002 | `القيمة` read before it has a value | The name, or the call that receives it |
 | T1001 | No usable C compiler | No position |
 | T1002 | The C compiler failed | No position |
 | T1003 | No temporary build folder | No position |
@@ -56,9 +64,9 @@ A code keeps its meaning between versions. C1xxx is reserved for compiler defect
 | T1005 | The executable could not be saved | No position |
 | T1006 | The source file could not be read | No position |
 
-After a syntax error the compiler continues at the next statement. Each line gives at most one E4xxx error. E1xxx, E2xxx, E3009 and E5xxx appear only when the syntax is valid. A mistake in a value is not reported again where that value is used.
+After a syntax error the compiler continues at the next statement. Each line gives at most one E4xxx error. E1xxx, E2xxx, E3009, E5xxx and E6xxx appear only when the syntax is valid. A mistake in a value is not reported again where that value is used.
 
-R1xxx, R2xxx and R3xxx errors come from the running program. It prints what it had already written, then the error on stderr, and exits with 1. They are not part of the JSON output.
+R1xxx to R4xxx errors come from the running program. It prints what it had already written, then the error on stderr, and exits with 1. They are not part of the JSON output.
 
 ## JSON
 

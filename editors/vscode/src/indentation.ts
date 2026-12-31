@@ -10,10 +10,39 @@
 import * as vscode from "vscode";
 
 const END = "(?![\\p{L}\\p{N}\\p{M}_])";
-const OPENS_BLOCK = new RegExp(`^\\s*(اذا|إذا|طالما|كرر|لكل|دالة)${END}`, "u");
+const OPENS_BLOCK = new RegExp(`^\\s*(اذا|إذا|طالما|كرر|لكل|دالة|صنف)${END}`, "u");
 const ENDS_BLOCK = new RegExp(`^\\s*(انهاء|إنهاء)${END}`, "u");
 const BRANCHES = new RegExp(`^\\s*(والا|وإلا|ولا)${END}`, "u");
 const CLOSING_WORD = /^\s*(انهاء|إنهاء|والا|وإلا|ولا)$/u;
+const CLASS = new RegExp(`^\\s*((?:انهاء|إنهاء)\\s+)?صنف${END}`, "u");
+const ACCESSOR = /^\s*(قراءة\s*(#.*)?$|تعديل\s*\()/u;
+const PROPERTY = /^\s*(?:[\p{L}\p{N}\p{M}_]+\s+){0,2}[\p{L}\p{N}\p{M}_]+\s*:/u;
+
+/** True when `line` begins a block. Some words do so only in a class. */
+function opensBlock(document: vscode.TextDocument, line: number): boolean {
+  const { text } = document.lineAt(line);
+  if (OPENS_BLOCK.test(text)) {
+    return true;
+  }
+  if (!ACCESSOR.test(text)) {
+    // A property is a block when an accessor follows it.
+    let next = line + 1;
+    while (next < document.lineCount && document.lineAt(next).isEmptyOrWhitespace) {
+      next += 1;
+    }
+    const followed = next < document.lineCount && ACCESSOR.test(document.lineAt(next).text);
+    if (!followed || !PROPERTY.test(text)) {
+      return false;
+    }
+  }
+  for (let above = line - 1; above >= 0; above -= 1) {
+    const found = CLASS.exec(document.lineAt(above).text);
+    if (found !== null) {
+      return found[1] === undefined;
+    }
+  }
+  return false;
+}
 
 function spaceBefore(line: vscode.TextLine): string {
   return line.text.slice(0, line.firstNonWhitespaceCharacterIndex);
@@ -28,7 +57,7 @@ function wantedSpace({ document, options }: vscode.TextEditor, line: number): st
       const candidate = document.lineAt(above);
       if (ENDS_BLOCK.test(candidate.text)) {
         ended += 1;
-      } else if (OPENS_BLOCK.test(candidate.text)) {
+      } else if (opensBlock(document, above)) {
         if (ended === 0) {
           return spaceBefore(candidate);
         }
@@ -38,7 +67,7 @@ function wantedSpace({ document, options }: vscode.TextEditor, line: number): st
     return undefined;
   }
   const above = line > 0 ? document.lineAt(line - 1) : undefined;
-  if (above !== undefined && (OPENS_BLOCK.test(above.text) || BRANCHES.test(above.text))) {
+  if (above !== undefined && (opensBlock(document, line - 1) || BRANCHES.test(above.text))) {
     const step = options.insertSpaces === false ? "\t" : " ".repeat(Number(options.tabSize));
     return spaceBefore(above) + step;
   }

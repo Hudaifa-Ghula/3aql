@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::ast::{walk, Name, Node, Program, StatementKind};
+use crate::ast::{walk, Name, Node, Program, Property, StatementKind};
 use crate::check;
 use crate::lexer::{continues_identifier, Keyword};
 use crate::source::Span;
@@ -46,20 +46,50 @@ pub fn completions(text: &str, program: &Program, offset: usize) -> Completions 
     let mut symbols = Vec::new();
     match context(&text[line_start..start]) {
         Context::None => {}
-        Context::Type => symbols.extend(types()),
-        Context::Code => {
+        Context::Type => {
             symbols = names(program, offset, word);
+            symbols.retain(|symbol| symbol.kind == SymbolKind::Type);
+            symbols.extend(types());
+        }
+        Context::Code => {
+            let words = class_words(program, offset);
+            symbols = words.iter().map(|word| keyword(word)).collect();
+            if words.len() > 1 {
+                return Completions { word, symbols };
+            }
+            symbols.extend(names(program, offset, word));
             symbols.extend(check::BUILT_IN.iter().map(|name| Symbol {
                 name: name.to_string(),
                 kind: SymbolKind::Function,
             }));
-            symbols.extend(Keyword::spellings().map(|name| Symbol {
-                name: name.to_string(),
-                kind: SymbolKind::Keyword,
-            }));
+            symbols.extend(Keyword::spellings().map(keyword));
         }
     }
     Completions { word, symbols }
+}
+
+fn keyword(name: &str) -> Symbol {
+    Symbol {
+        name: name.to_string(),
+        kind: SymbolKind::Keyword,
+    }
+}
+
+/// The words that have a meaning only in this part of a class. Between the
+/// properties nothing else can be written, and in an accessor its own word
+/// closes it.
+fn class_words(program: &Program, offset: usize) -> &'static [&'static str] {
+    let blocks = program.blocks.iter();
+    let innermost = blocks
+        .filter(|block| block.span.start <= offset && offset <= block.span.end)
+        .min_by_key(|block| block.span.end - block.span.start);
+    match innermost.map(|block| block.keyword) {
+        Some(Keyword::Class) => &["خاص", "عام", "ثابت", "انهاء", "صنف"],
+        Some(Keyword::Property) => &["قراءة", "تعديل", "انهاء", "خاصية"],
+        Some(Keyword::Getter) => &["قراءة"],
+        Some(Keyword::Setter) => &["تعديل"],
+        _ => &[],
+    }
 }
 
 fn types() -> impl Iterator<Item = Symbol> {
@@ -130,7 +160,7 @@ fn context(before: &str) -> Context {
         };
     }
     let last_word = code.rsplit(|c: char| !continues_identifier(c)).next();
-    let names_next = ["متغير", "ثابت", "دالة", "لكل"];
+    let names_next = ["متغير", "ثابت", "دالة", "صنف", "لكل"];
     if last_word.is_some_and(|word| names_next.contains(&word)) {
         return Context::None;
     }
@@ -150,8 +180,8 @@ struct Declared {
     to: usize,
 }
 
-/// Functions, and the variables that a statement at `offset` can use. `word`
-/// is being written there and is not offered to itself.
+/// Functions, classes, and the variables that a statement at `offset` can
+/// use. `word` is being written there and is not offered to itself.
 fn names(program: &Program, offset: usize, word: Span) -> Vec<Symbol> {
     // The block that a name is written in ends its life.
     let block_end = |at: usize| {
@@ -212,27 +242,39 @@ fn names(program: &Program, offset: usize, word: Span) -> Vec<Symbol> {
                     add(&parameter.name, SymbolKind::Variable, scope);
                 }
             }
+            StatementKind::Class { name, properties } => {
+                add(name, SymbolKind::Type, (0, usize::MAX));
+                for property in properties {
+                    let Property { getter, setter, .. } = property;
+                    for accessor in getter.iter().chain(setter) {
+                        let scope = next_block(accessor.stored.span.end);
+                        add(&accessor.stored, SymbolKind::Variable, scope);
+                        if let Some(parameter) = &accessor.parameter {
+                            add(parameter, SymbolKind::Variable, scope);
+                        }
+                    }
+                }
+            }
             _ => {}
         }
     });
     // A function sees its own variables, not those outside it.
-    let mut functions = program.blocks.iter().filter(|block| block.function);
+    let mut functions = program.blocks.iter().filter(|block| block.is_closed());
     let function = functions
         .find(|block| block.span.start <= offset && offset <= block.span.end)
         .map_or(0, |block| block.span.start);
+    let is_global =
+        |name: &Declared| matches!(name.symbol.kind, SymbolKind::Function | SymbolKind::Type);
     declared.retain(|name| {
         name.from <= offset
             && offset <= name.to
-            && (name.symbol.kind == SymbolKind::Function || name.from >= function)
+            && (is_global(name) || name.from >= function)
             && name.at != word
     });
     declared.sort_by_key(|name| std::cmp::Reverse(name.from));
     // The nearest of two variables with one name hides the other. A function
     // can share its name with a variable.
     let mut seen = HashSet::new();
-    declared.retain(|name| {
-        let is_function = name.symbol.kind == SymbolKind::Function;
-        seen.insert((name.symbol.name.clone(), is_function))
-    });
+    declared.retain(|name| seen.insert((name.symbol.name.clone(), is_global(name))));
     declared.into_iter().map(|name| name.symbol).collect()
 }

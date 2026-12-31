@@ -20,6 +20,7 @@ pub enum Keyword {
     For,
     In,
     Function,
+    Class,
     Return,
     Reference,
     And,
@@ -28,6 +29,11 @@ pub enum Keyword {
     True,
     False,
     Nothing,
+    /// These three are ordinary names outside classes. The lexer never gives
+    /// them; the parser does.
+    Property,
+    Getter,
+    Setter,
 }
 
 use Keyword::*;
@@ -48,6 +54,7 @@ const KEYWORDS: &[(&str, Keyword)] = &[
     ("لكل", For),
     ("في", In),
     ("دالة", Function),
+    ("صنف", Class),
     ("ناتج", Return),
     ("مرجع", Reference),
     ("و", And),
@@ -57,6 +64,10 @@ const KEYWORDS: &[(&str, Keyword)] = &[
     ("خطأ", False),
     ("لاشيء", Nothing),
 ];
+
+/// Words that only have a meaning inside a class.
+const CLASS_WORDS: &[(&str, Keyword)] =
+    &[("خاصية", Property), ("قراءة", Getter), ("تعديل", Setter)];
 
 /// The only accepted alternative spellings.
 const ALIASES: &[(&str, Keyword)] = &[
@@ -78,9 +89,18 @@ impl Keyword {
             .map(|(_, keyword)| *keyword)
     }
 
+    /// Matches a word that shapes a class.
+    pub fn from_class_word(word: &str) -> Option<Keyword> {
+        CLASS_WORDS
+            .iter()
+            .find(|(spelling, _)| *spelling == word)
+            .map(|(_, keyword)| *keyword)
+    }
+
     pub fn spelling(self) -> &'static str {
         KEYWORDS
             .iter()
+            .chain(CLASS_WORDS)
             .find(|(_, keyword)| *keyword == self)
             .map_or("", |(spelling, _)| spelling)
     }
@@ -124,6 +144,7 @@ pub enum TokenKind {
     LeftBracket,
     RightBracket,
     Comma,
+    Dot,
     Colon,
     Arrow,
     Question,
@@ -174,6 +195,7 @@ const SYMBOLS: &[(&str, TokenKind)] = &[
     ("]", TokenKind::RightBracket),
     (",", TokenKind::Comma),
     ("،", TokenKind::Comma),
+    (".", TokenKind::Dot),
     (":", TokenKind::Colon),
     ("?", TokenKind::Question),
     ("؟", TokenKind::Question),

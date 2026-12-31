@@ -870,6 +870,25 @@ static _Noreturn void aql_fail_index(int64_t index, size_t length, int place)
     aql_stop();
 }
 
+/* `at` is where the object is made. */
+static _Noreturn void aql_fail_not_stored(const aql_text_object *name, int at)
+{
+    aql_fail_header("R4001", at);
+    AQL_ERROR(aql_text_not_stored);
+    aql_error_bytes(name->data, name->length);
+    AQL_ERROR(aql_text_store_rule);
+    aql_stop();
+}
+
+static inline void aql_need_stored(bool stored, int place)
+{
+    if (!stored) {
+        aql_fail_header("R4002", place);
+        AQL_ERROR(aql_text_too_early);
+        aql_stop();
+    }
+}
+
 static inline void aql_check_index(int64_t index, size_t length, int place)
 {
     /* A negative index becomes larger than any length. */

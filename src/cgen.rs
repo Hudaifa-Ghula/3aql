@@ -93,6 +93,15 @@ const MESSAGES: &[(&str, &str)] = &[
         "index_rule",
         ".\nأرقام العناصر تبدأ من 0 وتنتهي قبل الطول بواحد.\n",
     ),
+    ("not_stored", "لم تُحفظ أي قيمة في الخاصية «"),
+    (
+        "store_rule",
+        "» عند إنشاء الكائن.\nلم يقبل «تعديل» القيمة المعطاة. أعط الخاصية قيمة يقبلها.\n",
+    ),
+    (
+        "too_early",
+        "لا توجد قيمة سابقة في «القيمة» أثناء إنشاء الكائن.\nاحفظ فيها القيمة الجديدة قبل أن تقرأها.\n",
+    ),
     ("nothing", "لاشيء"),
     ("separator", "، "),
     ("true", "صحيح"),
@@ -153,12 +162,16 @@ pub fn emit(program: &Program, source: &SourceFile) -> String {
             "static const aql_text_object aql_s{index} = {{0, sizeof aql_b{index}, aql_b{index}}};\n"
         );
     }
-    for list in &program.lists {
-        if let Type::List(element) = list {
-            let (name, list) = (suffix(element), suffix(list));
-            let _ = writeln!(out, "AQL_LIST({name}, {})", c_type(element));
-            let _ = writeln!(out, "AQL_MAYBE({list}, aql_{list})\nAQL_MAYBE_ITEM({list})");
+    for ty in &program.types {
+        match ty {
+            Type::List(element) => {
+                let _ = writeln!(out, "AQL_LIST({}, {})", suffix(element), c_type(element));
+            }
+            Type::Class(class, _) => object_type(&mut out, *class, &program.classes[*class]),
+            _ => {}
         }
+        let name = suffix(ty);
+        let _ = writeln!(out, "AQL_MAYBE({name}, aql_{name})\nAQL_MAYBE_ITEM({name})");
     }
     out.push_str(&emitter.body);
     out
@@ -275,8 +288,15 @@ impl<'a> Emitter<'a> {
             .map(|variable| {
                 let local = &self.program.variables[variable.0];
                 let star = if local.by_reference { "*" } else { "" };
-                format!("{} {star}aql_v{}", c_type(&local.ty), variable.0)
+                let guard = if local.guarded {
+                    format!(", bool *aql_set{}", variable.0)
+                } else {
+                    String::new()
+                };
+                format!("{} {star}aql_v{}{guard}", c_type(&local.ty), variable.0)
             })
+            // Where the object is made, for the message of a rejected value.
+            .chain(self.may_reject(index).then(|| "int aql_at".to_string()))
             .collect();
         format!(
             "{} aql_f{index}({})",
@@ -289,6 +309,40 @@ impl<'a> Emitter<'a> {
         )
     }
 
+    /// True for a function that makes an object through a `تعديل`.
+    fn may_reject(&self, function: usize) -> bool {
+        (self.program.functions[function].constructs).is_some_and(|class| {
+            let mut properties = self.program.classes[class].properties.iter();
+            properties.any(|property| property.setter.is_some())
+        })
+    }
+
+    /// Fills a new object, property by property.
+    fn construct(&mut self, class: usize, parameters: &[Variable]) {
+        self.line(&format!("aql_class_{class} aql_object = {{0}};"));
+        let program = self.program;
+        for (index, property) in program.classes[class].properties.iter().enumerate() {
+            let value = format!("aql_v{}", parameters[index].0);
+            let Some(setter) = property.setter else {
+                let ty = suffix(&property.ty);
+                self.line(&format!("aql_object.p{index} = aql_retain_{ty}({value});"));
+                continue;
+            };
+            self.texts.push(&property.name);
+            let name = self.texts.len() - 1;
+            self.open();
+            self.line("bool aql_set = false;");
+            self.line(&format!(
+                "aql_f{setter}(&aql_object.p{index}, &aql_set, {value});"
+            ));
+            self.line(&format!(
+                "if (!aql_set) aql_fail_not_stored(&aql_s{name}, aql_at);"
+            ));
+            self.close();
+        }
+        self.line("return aql_object;");
+    }
+
     fn function(&mut self, index: usize, function: &'a Function) {
         let header = self.function_header(index);
         let position = self.source.position(function.name.start);
@@ -297,10 +351,18 @@ impl<'a> Emitter<'a> {
             position.line, position.column
         ));
         self.open();
+        if let Some(class) = function.constructs {
+            self.construct(class, &function.parameters);
+            self.close();
+            return;
+        }
         for variable in &function.parameters {
             let local = &self.program.variables[variable.0];
             let name = format!("aql_v{}", variable.0);
             self.line(&format!("(void){name};"));
+            if local.guarded {
+                self.line(&format!("(void)aql_set{};", variable.0));
+            }
             // The caller keeps the value alive, unless it is replaced here.
             if local.changes && !local.by_reference && local.ty.is_managed() {
                 self.line(&format!("aql_retain_{}({name});", suffix(&local.ty)));
@@ -365,7 +427,13 @@ impl<'a> Emitter<'a> {
                 self.open();
                 let value = self.value(value);
                 let value = self.take(value, ty);
-                if ty.is_managed() {
+                if self.program.variables[variable.0].guarded {
+                    let set = format!("*aql_set{}", variable.0);
+                    self.line(&format!("const {} aql_old = {name};", c_type(ty)));
+                    self.line(&format!("{name} = {value};"));
+                    self.line(&format!("if ({set}) aql_release_{}(aql_old);", suffix(ty)));
+                    self.line(&format!("{set} = true;"));
+                } else if ty.is_managed() {
                     // The new value may be the old one, so release it last.
                     self.line(&format!("const {} aql_old = {name};", c_type(ty)));
                     self.line(&format!("{name} = {value};"));
@@ -375,11 +443,15 @@ impl<'a> Emitter<'a> {
                 }
                 self.close();
             }
-            StatementKind::AssignElement {
+            StatementKind::AssignInside {
                 variable,
-                indexes,
+                path,
+                setter,
                 value,
-            } => self.assign_element(*variable, indexes, value),
+            } => {
+                self.need_stored(*variable, statement.span);
+                self.assign_inside(*variable, path, *setter, value)
+            }
             StatementKind::Output { values, line } => {
                 self.open();
                 self.start_values(values);
@@ -503,28 +575,60 @@ impl<'a> Emitter<'a> {
         }
     }
 
-    fn assign_element(
+    /// Stops the program when `القيمة` has no value yet.
+    fn need_stored(&mut self, variable: Variable, span: Span) {
+        if self.program.variables[variable.0].guarded {
+            let place = self.place(span);
+            self.line(&format!(
+                "aql_need_stored(*aql_set{}, {place});",
+                variable.0
+            ));
+        }
+    }
+
+    fn assign_inside(
         &mut self,
         variable: Variable,
-        indexes: &'a [(Variable, Expr)],
+        path: &'a [Step],
+        setter: Option<usize>,
         value: &'a Expr,
     ) {
         self.open();
-        self.start_values(indexes.iter().map(|(_, index)| index).chain([value]));
+        let indexes = path.iter().filter_map(|step| match step {
+            Step::Index(stored, index) => Some((stored, index)),
+            Step::Property(_) => None,
+        });
+        self.start_values(indexes.clone().map(|(_, index)| index).chain([value]));
         for (stored, index) in indexes {
             let index = self.expression(index);
             self.line(&format!("const int64_t aql_v{} = {index};", stored.0));
         }
         let new = self.expression(value);
-        let new = self.take(new, &value.ty);
-        // Follow the lists down to the element, copying those that are shared.
+        let mut new = self.take(new, &value.ty);
+        if setter.is_some() {
+            // Held here, because the setter may replace the value it came from.
+            let name = format!("aql_t{}", self.number());
+            self.line(&format!("const {} {name} = {new};", c_type(&value.ty)));
+            self.own(&name, &value.ty);
+            new = name;
+        }
+        // Follow the path to the place, copying the lists that are shared.
         let mut ty = &self.program.variables[variable.0].ty;
         let mut place = self.variable(variable);
-        for (stored, index) in indexes {
+        for step in path {
             if let Type::Nullable(inner) = ty {
                 ty = inner;
                 place.push_str(".value");
             }
+            let (stored, index) = match (step, ty) {
+                (Step::Index(stored, index), _) => (stored, index),
+                (Step::Property(property), Type::Class(class, _)) => {
+                    let _ = write!(place, ".p{property}");
+                    ty = &self.program.classes[*class].properties[*property].ty;
+                    continue;
+                }
+                (Step::Property(_), _) => break,
+            };
             let Type::List(element) = ty else { break };
             let position = self.place(index.span);
             let name = format!("aql_t{}", self.number());
@@ -536,6 +640,12 @@ impl<'a> Emitter<'a> {
             ));
             place = format!("(*{name})");
             ty = element;
+        }
+        if let Some(setter) = setter {
+            self.line("bool aql_set = true;");
+            self.line(&format!("aql_f{setter}(&{place}, &aql_set, {new});"));
+            self.close();
+            return;
         }
         self.line(&format!("const {} aql_old = {place};", c_type(ty)));
         self.line(&format!("{place} = {new};"));
@@ -645,7 +755,7 @@ impl<'a> Emitter<'a> {
             arguments,
         } = &expr.kind
         {
-            return self.call(*function, arguments);
+            return self.call(*function, arguments, expr.span);
         }
         let suffix = suffix(&expr.ty);
         // Set when the temporary holds a use of its own.
@@ -662,6 +772,7 @@ impl<'a> Emitter<'a> {
             }
             // Copied now, so a later change does not affect this operand.
             ExprKind::Variable(variable) => {
+                self.need_stored(*variable, expr.span);
                 let name = self.variable(*variable);
                 if expr.ty.is_managed() && self.changing.contains(variable) {
                     owned = true;
@@ -740,6 +851,7 @@ impl<'a> Emitter<'a> {
                 owned = true;
                 format!("{{true, {}}}", self.take(name, &value.ty))
             }
+            ExprKind::Property(object, index) => format!("{}.p{index}", self.expression(object)),
             ExprKind::Unwrap(value) => format!("{}.value", self.expression(value)),
             ExprKind::Absent => "{0}".to_string(),
             ExprKind::IsAbsent(value) => format!("!{}.present", self.expression(value)),
@@ -840,17 +952,21 @@ impl<'a> Emitter<'a> {
     }
 
     /// Emits a call. A function without a result gives an empty name.
-    fn call(&mut self, function: usize, arguments: &'a [Argument]) -> String {
+    fn call(&mut self, function: usize, arguments: &'a [Argument], span: Span) -> String {
         let mut names = vec![String::new(); arguments.len()];
         for argument in arguments {
             names[argument.parameter] = match &argument.value {
                 ArgumentValue::Value(value) => self.expression(value),
                 ArgumentValue::Reference(variable) => {
+                    self.need_stored(*variable, span);
                     let by_reference = self.program.variables[variable.0].by_reference;
                     let address = if by_reference { "" } else { "&" };
                     format!("{address}aql_v{}", variable.0)
                 }
             };
+        }
+        if self.may_reject(function) {
+            names.push(self.place(span).to_string());
         }
         let call = format!("aql_f{function}({})", names.join(", "));
         let Some(ty) = &self.program.functions[function].result else {
@@ -1011,6 +1127,42 @@ impl<'a> Emitter<'a> {
     }
 }
 
+/// An object is a structure that is copied as a whole. Copies share the texts
+/// and lists inside it, which are counted.
+fn object_type(out: &mut String, index: usize, class: &Class) {
+    let name = format!("class_{index}");
+    let _ = writeln!(out, "typedef struct {{");
+    for (index, property) in class.properties.iter().enumerate() {
+        let _ = writeln!(out, "    {} p{index};", c_type(&property.ty));
+    }
+    let _ = writeln!(out, "}} aql_{name};");
+    let count = |out: &mut String, action: &str| {
+        for (index, property) in class.properties.iter().enumerate() {
+            if property.ty.is_managed() {
+                let ty = suffix(&property.ty);
+                let _ = writeln!(out, "    aql_{action}_{ty}(object.p{index});");
+            }
+        }
+    };
+    let _ = writeln!(
+        out,
+        "static inline aql_{name} aql_retain_{name}(aql_{name} object)\n{{"
+    );
+    count(out, "retain");
+    let _ = writeln!(out, "    return object;\n}}");
+    let _ = writeln!(
+        out,
+        "static inline void aql_release_{name}(aql_{name} object)\n{{\n    (void)object;"
+    );
+    count(out, "release");
+    // Lists of objects are never printed, but every list has the code for it.
+    let _ = writeln!(
+        out,
+        "}}\nstatic inline void aql_send_item_{name}(aql_builder *builder, aql_{name} object)\n\
+         {{\n    (void)builder;\n    (void)object;\n}}"
+    );
+}
+
 fn c_type(ty: &Type) -> String {
     match ty {
         Type::Integer => "int64_t".to_string(),
@@ -1044,6 +1196,7 @@ fn may_share(expr: &Expr) -> bool {
             ExprKind::Variable(_)
                 | ExprKind::Unwrap(_)
                 | ExprKind::Index(..)
+                | ExprKind::Property(..)
                 | ExprKind::Handle { .. }
                 | ExprKind::AbsentOnFailure(_)
         )
@@ -1060,7 +1213,9 @@ fn changes_variables(expr: &Expr) -> bool {
 fn reads_any(list: &Expr, variables: &[Variable]) -> bool {
     match &list.kind {
         ExprKind::Variable(variable) => variables.contains(variable),
-        ExprKind::Unwrap(value) | ExprKind::Index(value, _) => reads_any(value, variables),
+        ExprKind::Unwrap(value) | ExprKind::Index(value, _) | ExprKind::Property(value, _) => {
+            reads_any(value, variables)
+        }
         _ => true,
     }
 }
@@ -1075,6 +1230,7 @@ fn suffix(ty: &Type) -> String {
         Type::Choice => "choice",
         Type::Nullable(inner) => return format!("maybe_{}", suffix(inner)),
         Type::List(element) => return format!("list_{}", suffix(element)),
+        Type::Class(class, _) => return format!("class_{class}"),
         Type::Nothing | Type::Undecided | Type::Unknown => {
             unreachable!("a program with errors is never emitted")
         }

@@ -28,17 +28,30 @@ pub const BUILT_IN: [&str; 10] = [
     "حرف",
 ];
 
-const MAX_PARAMETERS: usize = 64;
+pub const MAX_PARAMETERS: usize = 64;
 
 pub fn is_built_in(name: &str) -> bool {
     BUILT_IN.contains(&name)
 }
 
 pub struct Signature<'a> {
+    pub(super) kind: Kind,
+    /// The function or class, or the property of an accessor.
     name: &'a ast::Name,
+    /// Where it is defined.
+    at: Span,
     body: &'a [ast::Statement],
     parameters: Vec<Parameter<'a>>,
     result: ResultType,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kind {
+    Function,
+    /// These three belong to the class with this index.
+    Constructor(usize),
+    Getter(usize),
+    Setter(usize),
 }
 
 #[derive(Clone)]
@@ -63,8 +76,14 @@ enum ResultType {
 impl<'a> Checker<'a> {
     /// Checks every function definition in the file.
     pub(super) fn functions(&mut self, statements: &'a [ast::Statement]) {
+        self.class_types(statements);
+        let mut class = 0;
         for statement in statements {
             match &statement.kind {
+                Syntax::Class { name, properties } => {
+                    self.class_functions(class, name, properties);
+                    class += 1;
+                }
                 Syntax::Function {
                     name,
                     parameters,
@@ -82,11 +101,15 @@ impl<'a> Checker<'a> {
             .collect();
         self.program.functions = (self.signatures.iter().zip(&called))
             .map(|(signature, called)| Function {
-                name: signature.name.span,
+                name: signature.at,
+                constructs: match signature.kind {
+                    Kind::Constructor(class) => Some(class),
+                    _ => None,
+                },
                 parameters: Vec::new(),
                 result: None,
                 body: Vec::new(),
-                calls: !called.is_empty(),
+                calls: !called.is_empty() || self.uses_accessors(signature.body),
             })
             .collect();
         for function in self.callees_first(&called) {
@@ -101,30 +124,7 @@ impl<'a> Checker<'a> {
         result: Option<&ast::Type>,
         body: &'a [ast::Statement],
     ) {
-        if is_built_in(&name.text) {
-            self.report(
-                Diagnostic::error(
-                    "E2002",
-                    name.span,
-                    format!("«{}» دالة من اللغة نفسها.", name.text),
-                )
-                .with_hint("اختر اسمًا آخر لدالتك."),
-            );
-        } else if let Some(first) = self.function_names.get(name.text.as_str()) {
-            let first = self.signatures[*first].name.span;
-            self.report(
-                Diagnostic::error(
-                    "E2002",
-                    name.span,
-                    format!("الدالة «{}» معرّفة من قبل.", excerpt(&name.text)),
-                )
-                .with_hint("اختر اسمًا آخر لإحدى الدالتين.")
-                .with_related(first, "التعريف الأول"),
-            );
-        } else {
-            self.function_names
-                .insert(&name.text, self.signatures.len());
-        }
+        self.name_function(name);
         if let Some(extra) = parameters.get(MAX_PARAMETERS) {
             self.report(Diagnostic::error(
                 "E5008",
@@ -172,11 +172,139 @@ impl<'a> Checker<'a> {
             None => ResultType::None,
         };
         self.signatures.push(Signature {
+            kind: Kind::Function,
             name,
+            at: name.span,
             body,
             parameters: checked,
             result,
         });
+    }
+
+    /// Gives a name to the next signature. Functions and classes share their
+    /// names, because both are used with `( )`.
+    fn name_function(&mut self, name: &'a ast::Name) {
+        // Types are called to convert, so a class cannot have their names.
+        if is_built_in(&name.text) || super::TYPES.contains(&name.text.as_str()) {
+            self.report(
+                Diagnostic::error(
+                    "E2002",
+                    name.span,
+                    format!("الاسم «{}» من اللغة نفسها.", name.text),
+                )
+                .with_hint("اختر اسمًا آخر."),
+            );
+        } else if let Some(first) = self.function_names.get(name.text.as_str()) {
+            let first = self.signatures[*first].at;
+            self.report(
+                Diagnostic::error(
+                    "E2002",
+                    name.span,
+                    format!("يوجد من قبل صنف أو دالة بالاسم «{}».", excerpt(&name.text)),
+                )
+                .with_hint("اختر اسمًا آخر لأحدهما.")
+                .with_related(first, "التعريف الأول"),
+            );
+        } else {
+            self.function_names
+                .insert(&name.text, self.signatures.len());
+        }
+    }
+
+    /// The function that makes an object, and the accessors of its properties.
+    fn class_functions(
+        &mut self,
+        class: usize,
+        name: &'a ast::Name,
+        properties: &'a [ast::Property],
+    ) {
+        self.name_function(name);
+        let types: Vec<Type> = (self.classes[class].properties.iter())
+            .map(|property| property.ty.clone())
+            .collect();
+        let value = |name, ty: &Type, by_reference| Parameter {
+            name,
+            ty: ty.clone(),
+            by_reference,
+            default: None,
+        };
+        let parameters = properties.iter().zip(&types);
+        self.signatures.push(Signature {
+            kind: Kind::Constructor(class),
+            name,
+            at: name.span,
+            body: &[],
+            parameters: parameters
+                .map(|(property, ty)| value(&property.name, ty, false))
+                .collect(),
+            result: ResultType::Written(self.class_type(class)),
+        });
+        for (index, (property, ty)) in properties.iter().zip(&types).enumerate() {
+            if let Some(accessor) = &property.getter {
+                self.classes[class].properties[index].getter = Some(self.signatures.len());
+                self.signatures.push(Signature {
+                    kind: Kind::Getter(class),
+                    name: &property.name,
+                    at: accessor.stored.span,
+                    body: &accessor.body,
+                    parameters: vec![value(&accessor.stored, ty, false)],
+                    result: ResultType::Written(ty.clone()),
+                });
+            }
+            if let Some(accessor) = &property.setter {
+                self.classes[class].properties[index].setter = Some(self.signatures.len());
+                let mut parameters = vec![value(&accessor.stored, ty, true)];
+                parameters.extend(accessor.parameter.iter().map(|name| value(name, ty, false)));
+                self.signatures.push(Signature {
+                    kind: Kind::Setter(class),
+                    name: &property.name,
+                    at: accessor.stored.span,
+                    body: &accessor.body,
+                    parameters,
+                    result: ResultType::None,
+                });
+            }
+        }
+        self.note_class(class, properties);
+    }
+
+    /// True when some property has accessors and these statements use one.
+    /// Then they may run any function.
+    fn uses_accessors(&self, statements: &[ast::Statement]) -> bool {
+        let accessor =
+            |signature: &Signature| matches!(signature.kind, Kind::Getter(_) | Kind::Setter(_));
+        let mut uses = false;
+        ast::walk(statements, &mut |node| {
+            uses |= matches!(
+                node,
+                Node::Expr(ast::Expr {
+                    kind: ast::ExprKind::Property { .. },
+                    ..
+                })
+            );
+        });
+        uses && self.signatures.iter().any(accessor)
+    }
+
+    pub(super) fn in_accessor(&self) -> bool {
+        self.function.is_some_and(|index| {
+            matches!(
+                self.signatures[index].kind,
+                Kind::Getter(_) | Kind::Setter(_)
+            )
+        })
+    }
+
+    /// The function, class or accessor as messages call it.
+    fn title(&self, index: usize) -> String {
+        let signature = &self.signatures[index];
+        let name = excerpt(&signature.name.text);
+        match signature.kind {
+            Kind::Function => format!("الدالة «{name}»"),
+            Kind::Constructor(_) => format!("الصنف «{name}»"),
+            Kind::Getter(_) => format!("«قراءة» في الخاصية «{name}»"),
+            Kind::Setter(_) => format!("«تعديل» في الخاصية «{name}»"),
+        }
     }
 
     /// A default value is copied into each call, so it cannot depend on
@@ -267,11 +395,25 @@ impl<'a> Checker<'a> {
 
     fn function_body(&mut self, index: usize) {
         self.enter_function(Some(index));
-        let name = self.signatures[index].name;
-        for parameter in self.signatures[index].parameters.clone() {
+        let Signature { kind, at, .. } = self.signatures[index];
+        for (position, parameter) in self.signatures[index]
+            .parameters
+            .clone()
+            .into_iter()
+            .enumerate()
+        {
             let variable = self.new_variable(parameter.ty);
-            self.program.variables[variable.0].by_reference = parameter.by_reference;
-            self.name_variable(parameter.name, variable, Role::Variable);
+            let local = &mut self.program.variables[variable.0];
+            local.by_reference = parameter.by_reference;
+            local.guarded = matches!(kind, Kind::Setter(_)) && position == 0;
+            let role = match kind {
+                Kind::Getter(_) => Role::Stored,
+                _ => Role::Variable,
+            };
+            // The properties of a class were compared before.
+            if !matches!(kind, Kind::Constructor(_)) {
+                self.name_variable(parameter.name, variable, role);
+            }
             self.program.functions[index].parameters.push(variable);
         }
         let (body, returns) = self.statements(self.signatures[index].body);
@@ -284,17 +426,15 @@ impl<'a> Checker<'a> {
                 Some(Type::Unknown)
             }
         };
-        if result.is_some() && !returns {
+        if result.is_some() && !returns && !matches!(kind, Kind::Constructor(_)) {
+            let title = self.title(index);
             self.report(
                 Diagnostic::error(
                     "E5006",
-                    name.span,
-                    format!(
-                        "قد تنتهي الدالة «{}» دون أن تصل إلى «ناتج».",
-                        excerpt(&name.text)
-                    ),
+                    at,
+                    format!("قد تنتهي {title} دون أن تصل إلى «ناتج»."),
                 )
-                .with_hint("أضف «ناتج» مع قيمة في كل طريق، مثل آخر سطر في الدالة."),
+                .with_hint("أضف «ناتج» مع قيمة في كل طريق، مثل آخر سطر فيها."),
             );
         }
         let function = &mut self.program.functions[index];
@@ -315,6 +455,15 @@ impl<'a> Checker<'a> {
             );
             return None;
         };
+        let kind = self.signatures[index].kind;
+        if value.is_some() && matches!(kind, Kind::Setter(_)) {
+            self.report(
+                Diagnostic::error("E5006", at, "«تعديل» لا تعطي قيمة، فلا تُكتب قيمة بعد «ناتج».")
+                    .with_hint("لحفظ قيمة اكتب: القيمة = ...، وللخروج اكتب «ناتج» وحدها."),
+            );
+            return None;
+        }
+        let title = self.title(index);
         let name = &self.signatures[index].name.text;
         let expected = match &self.signatures[index].result {
             ResultType::Written(ty) | ResultType::Inferred(ty) => Some(ty.clone()),
@@ -328,10 +477,7 @@ impl<'a> Checker<'a> {
                 Diagnostic::error(
                     "E5006",
                     at,
-                    format!(
-                        "الدالة «{}» تعطي قيمة، لكن «ناتج» هنا بلا قيمة.",
-                        excerpt(name)
-                    ),
+                    format!("{title} تعطي قيمة، لكن «ناتج» هنا بلا قيمة."),
                 )
                 .with_hint("اكتب القيمة بعد «ناتج»."),
             );
@@ -353,7 +499,11 @@ impl<'a> Checker<'a> {
             self.signatures[index].result = ResultType::Inferred(value.ty.clone());
             return Some(Some(value));
         };
-        Some(Some(self.fit(value, &expected, Target::Result(name))))
+        let target = match kind {
+            Kind::Function => Target::Result(name),
+            _ => Target::Property(name),
+        };
+        Some(Some(self.fit(value, &expected, target)))
     }
 
     /// A call that stands alone on a line.
@@ -480,6 +630,13 @@ impl<'a> Checker<'a> {
         let mut references: Vec<Variable> = Vec::new();
         let mut checked = Vec::new();
         let mut named = false;
+        let title = self.title(index);
+        let is_class = matches!(self.signatures[index].kind, Kind::Constructor(_));
+        let defined = if is_class {
+            "تعريف الخاصية"
+        } else {
+            "تعريف المدخل"
+        };
         for (position, argument) in arguments.iter().enumerate() {
             let found = match &argument.name {
                 Some(name) => {
@@ -489,11 +646,11 @@ impl<'a> Checker<'a> {
                         let error = Diagnostic::error(
                             "E5003",
                             name.span,
-                            format!(
-                                "ليس للدالة «{}» مدخل اسمه «{}».",
-                                excerpt(&function.text),
-                                excerpt(&name.text)
-                            ),
+                            if is_class {
+                                format!("ليس في {title} خاصية اسمها «{}».", excerpt(&name.text))
+                            } else {
+                                format!("ليس في {title} مدخل اسمه «{}».", excerpt(&name.text))
+                            },
                         );
                         let known = parameters.iter().map(|p| p.name.text.as_str());
                         let similar = closest(&name.text, known, &mut self.budget);
@@ -520,11 +677,14 @@ impl<'a> Checker<'a> {
                         self.report(Diagnostic::error(
                             "E5003",
                             argument.value.span,
-                            format!(
-                                "مدخلات الدالة «{}» عددها {}، وهذا مدخل زائد.",
-                                excerpt(&function.text),
-                                parameters.len()
-                            ),
+                            if is_class {
+                                format!(
+                                    "خصائص {title} عددها {}، وهذه قيمة زائدة.",
+                                    parameters.len()
+                                )
+                            } else {
+                                format!("مدخلات {title} عددها {}، وهذا مدخل زائد.", parameters.len())
+                            },
                         ));
                     }
                     None
@@ -575,12 +735,16 @@ impl<'a> Checker<'a> {
                             ),
                         )
                         .with_hint("احذف «مرجع» هنا، أو أضفها في تعريف الدالة.")
-                        .with_related(parameter.name.span, "تعريف المدخل"),
+                        .with_related(parameter.name.span, defined),
                     );
                     continue;
                 }
                 let value = self.expression(&argument.value);
-                let target = Target::Argument(&parameter.name.text);
+                let target = if is_class {
+                    Target::Property(&parameter.name.text)
+                } else {
+                    Target::Argument(&parameter.name.text)
+                };
                 ArgumentValue::Value(self.fit(value, &parameter.ty, target))
             };
             checked.push(Argument {
@@ -605,13 +769,21 @@ impl<'a> Checker<'a> {
                         Diagnostic::error(
                             "E5002",
                             function.span,
-                            format!(
-                                "ينقص المدخل «{}» عند استدعاء «{}».",
-                                excerpt(&parameter.name.text),
-                                excerpt(&function.text)
-                            ),
+                            if is_class {
+                                format!(
+                                    "تنقص قيمة الخاصية «{}» عند إنشاء «{}».",
+                                    excerpt(&parameter.name.text),
+                                    excerpt(&function.text)
+                                )
+                            } else {
+                                format!(
+                                    "ينقص المدخل «{}» عند استدعاء «{}».",
+                                    excerpt(&parameter.name.text),
+                                    excerpt(&function.text)
+                                )
+                            },
                         )
-                        .with_related(parameter.name.span, "تعريف المدخل"),
+                        .with_related(parameter.name.span, defined),
                     );
                     break;
                 }

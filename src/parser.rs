@@ -11,6 +11,8 @@ use crate::source::{LineIndex, Span};
 const MAX_NESTING: usize = 64;
 /// Tallest expression tree, and most `والا اذا` branches in one condition.
 const MAX_HEIGHT: usize = 256;
+/// The name of the stored value inside an accessor.
+pub const STORED: &str = "القيمة";
 
 pub fn parse(tokens: &[Token], lines: &LineIndex) -> (Program, Vec<Diagnostic>) {
     let mut parser = Parser::new(tokens, lines, 0);
@@ -353,17 +355,7 @@ impl<'a> Parser<'a> {
             let keyword = self.line_keyword();
             match keyword {
                 None if token.kind == TokenKind::End => {
-                    if let Some(block) = self.blocks.last().copied() {
-                        let closer = closer(block.keyword);
-                        self.report(
-                            Diagnostic::error(
-                                "E3008",
-                                block.span,
-                                format!("{}، لكن الملف انتهى قبل إغلاقه.", self.opened(block)),
-                            )
-                            .with_hint(format!("أضف «{closer}» في مكانه المناسب.")),
-                        );
-                    }
+                    self.unclosed();
                     return BlockEnd::File;
                 }
                 Some(Keyword::End) => {
@@ -397,6 +389,21 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Reports the innermost block when the file ends inside it.
+    fn unclosed(&mut self) {
+        if let Some(block) = self.blocks.last().copied() {
+            let closer = closer(block.keyword);
+            self.report(
+                Diagnostic::error(
+                    "E3008",
+                    block.span,
+                    format!("{}، لكن الملف انتهى قبل إغلاقه.", self.opened(block)),
+                )
+                .with_hint(format!("أضف «{closer}» في مكانه المناسب.")),
+            );
+        }
+    }
+
     /// The keyword that begins this line. A misspelled one, such as `أذا س`,
     /// is reported once and then read as intended.
     fn line_keyword(&mut self) -> Option<Keyword> {
@@ -413,6 +420,7 @@ impl<'a> Parser<'a> {
                 | TokenKind::LeftBracket
                 | TokenKind::Assign
                 | TokenKind::AddAssign
+                | TokenKind::Dot
         ) {
             return None;
         }
@@ -432,7 +440,9 @@ impl<'a> Parser<'a> {
     fn opened(&self, block: OpenBlock) -> String {
         let begun = match block.keyword {
             Keyword::If => "بدأ الشرط",
-            Keyword::Function => "بدأ تعريف",
+            Keyword::Function | Keyword::Class => "بدأ تعريف",
+            Keyword::Property => "بدأ تفصيل",
+            Keyword::Getter | Keyword::Setter => "بدأ الجزء",
             _ => "بدأ التكرار",
         };
         format!(
@@ -458,6 +468,9 @@ impl<'a> Parser<'a> {
         let end = self.peek().span;
         let opener = match self.second() {
             TokenKind::Keyword(keyword) if is_block(*keyword) => Some(*keyword),
+            TokenKind::Identifier(word) if self.is_open(Keyword::Class) => {
+                Keyword::from_class_word(word)
+            }
             _ => None,
         };
         let Some(block) = self.blocks.last().copied() else {
@@ -512,19 +525,31 @@ impl<'a> Parser<'a> {
     /// Parses the lines of a block after its opening line.
     fn body(&mut self, keyword: Keyword, span: Span) -> (Vec<Statement>, BlockEnd) {
         let mut statements = Vec::new();
+        let end = self.inside(keyword, span, |parser| parser.block(&mut statements));
+        (statements, end.unwrap_or(BlockEnd::File))
+    }
+
+    /// Runs `parse` for the lines of a block after its opening line. Gives
+    /// nothing when blocks are nested too deeply.
+    fn inside<T>(
+        &mut self,
+        keyword: Keyword,
+        span: Span,
+        parse: impl FnOnce(&mut Self) -> T,
+    ) -> Option<T> {
         self.blocks.push(OpenBlock { keyword, span });
         let start = match self.index.checked_sub(1) {
             Some(previous) => self.tokens[previous].span.end,
             None => 0,
         };
         self.body_end = self.tokens.last().map_or(start, |end| end.span.end);
-        let end = self.nested(|parser| Ok(parser.block(&mut statements)));
+        let result = self.nested(|parser| Ok(parse(parser)));
         self.bodies.push(Block {
             span: Span::new(start, self.body_end.max(start)),
-            function: keyword == Keyword::Function,
+            keyword,
         });
         self.blocks.pop();
-        (statements, end.unwrap_or(BlockEnd::File))
+        result.ok()
     }
 
     // Statements
@@ -613,7 +638,7 @@ impl<'a> Parser<'a> {
                 return Err(self.report(Diagnostic::error(
                     "E3001",
                     target.span,
-                    "لا يمكن وضع قيمة هنا. الإسناد يكون لاسم أو لعنصر في قائمة.",
+                    "لا يمكن وضع قيمة هنا. الإسناد يكون لاسم أو لخاصية أو لعنصر في قائمة.",
                 )));
             }
             self.advance();
@@ -641,6 +666,7 @@ impl<'a> Parser<'a> {
     fn block_statement(&mut self, keyword: Keyword, span: Span) -> StatementKind {
         match keyword {
             Keyword::If => return self.condition(span),
+            Keyword::Class => return self.class(span),
             Keyword::Function if !self.blocks.is_empty() => {
                 self.report(
                     Diagnostic::error("E3001", span, "لا يمكن تعريف دالة داخل جزء آخر من البرنامج.")
@@ -743,6 +769,208 @@ impl<'a> Parser<'a> {
             None
         };
         Ok(Header::Function(name, parameters, result))
+    }
+
+    // Classes
+
+    fn class(&mut self, span: Span) -> StatementKind {
+        if !self.blocks.is_empty() {
+            self.report(
+                Diagnostic::error("E3001", span, "لا يمكن تعريف صنف داخل جزء آخر من البرنامج.")
+                    .with_hint(
+                        "انقل تعريف الصنف إلى خارج الشروط والتكرارات والدوال والأصناف الأخرى.",
+                    ),
+            );
+        }
+        let name = self.header(|parser| parser.name("اسم الصنف"));
+        let mut properties = Vec::new();
+        self.inside(Keyword::Class, span, |parser| {
+            parser.properties(&mut properties)
+        });
+        match name {
+            Some(name) => StatementKind::Class { name, properties },
+            None => StatementKind::Error { body: Vec::new() },
+        }
+    }
+
+    /// Skips to the next line with something on it. The flag is true when the
+    /// innermost block ends there.
+    fn next_line(&mut self) -> bool {
+        while self.eat(&TokenKind::Newline) {}
+        self.body_end = self.peek().span.start;
+        match self.peek().kind {
+            TokenKind::End => {
+                self.unclosed();
+                true
+            }
+            TokenKind::Keyword(Keyword::End) => {
+                let word = match self.second() {
+                    TokenKind::Identifier(word) => Keyword::from_class_word(word),
+                    _ => None,
+                };
+                let in_class =
+                    matches!(self.blocks.last(), Some(block) if block.keyword == Keyword::Class);
+                let Some(word) = word.filter(|_| in_class) else {
+                    return self.closer();
+                };
+                let span = self.advance().span.to(self.advance().span);
+                let message = format!("«{}» هنا لا تقابل أي جزء مفتوح.", closer(word));
+                let error = Diagnostic::error("E3002", span, message);
+                self.report(
+                    error.with_hint(
+                        "احذفها. الخاصية التي ليس فيها «قراءة» أو «تعديل» سطر واحد فقط.",
+                    ),
+                );
+                self.recover();
+                false
+            }
+            _ => false,
+        }
+    }
+
+    fn properties(&mut self, properties: &mut Vec<Property>) {
+        while !self.next_line() {
+            let token = self.peek();
+            // A closer that was reported leaves the end of its line.
+            if token.kind == TokenKind::Newline {
+                continue;
+            }
+            if let TokenKind::Keyword(keyword) = token.kind {
+                if is_block(keyword) {
+                    // Reports functions and classes, and skips what they hold.
+                    if !matches!(keyword, Keyword::Function | Keyword::Class) {
+                        self.only_properties(token.span);
+                    }
+                    self.statement(Some(keyword));
+                    continue;
+                }
+            }
+            match self.property() {
+                Ok(property) => properties.push(property),
+                Err(Reported) => self.recover(),
+            }
+        }
+    }
+
+    fn only_properties(&mut self, span: Span) -> Reported {
+        self.report(
+            Diagnostic::error("E3001", span, "داخل الصنف تُكتب الخصائص فقط.")
+                .with_hint("اكتب اسم الخاصية ثم نوعها، مثل: اسم: نص"),
+        )
+    }
+
+    fn property(&mut self) -> Parse<Property> {
+        // `عام: عدد` is a property with that name.
+        let mut private = false;
+        if let TokenKind::Identifier(word) = &self.peek().kind {
+            if matches!(word.as_str(), "خاص" | "عام") && *self.second() != TokenKind::Colon {
+                private = word == "خاص";
+                self.advance();
+            }
+        }
+        let constant = self.eat_keyword(Keyword::Constant);
+        let token = self.peek();
+        let is_property = matches!(token.kind, TokenKind::Identifier(_));
+        if token.kind == TokenKind::Keyword(Keyword::Let)
+            || is_property && !matches!(self.second(), TokenKind::Colon | TokenKind::Newline)
+        {
+            return Err(self.only_properties(token.span));
+        }
+        let name = self.name("اسم الخاصية")?;
+        if !self.eat(&TokenKind::Colon) {
+            return Err(self.unexpected("«:» ثم نوع الخاصية"));
+        }
+        let annotation = self.type_name()?;
+        if self.pending_assign || self.at(&TokenKind::Assign) {
+            let span = self.peek().span;
+            return Err(self.report(
+                Diagnostic::error("E3001", span, "ليس للخاصية قيمة في تعريف الصنف.")
+                    .with_hint("تُعطى القيم عند إنشاء الكائن، مثل: طالب(\"علي\")"),
+            ));
+        }
+        self.expect_line_end()?;
+        let mut property = Property {
+            private,
+            constant,
+            name,
+            annotation,
+            getter: None,
+            setter: None,
+        };
+        while self.eat(&TokenKind::Newline) {}
+        if self.accessor_word().is_some() {
+            let span = property.name.span;
+            self.inside(Keyword::Property, span, |parser| {
+                parser.accessors(&mut property)
+            });
+        }
+        Ok(property)
+    }
+
+    /// `قراءة` or `تعديل` at the beginning of an accessor. With `:` after it,
+    /// it is the name of a property.
+    fn accessor_word(&mut self) -> Option<Keyword> {
+        let TokenKind::Identifier(word) = &self.peek().kind else {
+            return None;
+        };
+        Keyword::from_class_word(word)
+            .filter(|word| *word != Keyword::Property && *self.second() != TokenKind::Colon)
+    }
+
+    fn accessors(&mut self, property: &mut Property) {
+        while !self.next_line() {
+            let token = self.peek();
+            if token.kind == TokenKind::Newline {
+                continue;
+            }
+            let Some(keyword) = self.accessor_word() else {
+                // The next property begins before this one is closed.
+                if let Some(block) = self.blocks.last().copied() {
+                    let closer = closer(block.keyword);
+                    let message = format!("{}، ولم يُغلق قبل هذا السطر.", self.opened(block));
+                    self.report(
+                        Diagnostic::error("E3002", token.span, message)
+                            .with_hint(format!("أغلقه بكتابة «{closer}» أولًا."))
+                            .with_related(block.span, "بداية الجزء المفتوح"),
+                    );
+                }
+                return;
+            };
+            self.advance();
+            let setter = keyword == Keyword::Setter;
+            let parameter = self.header(|parser| {
+                if !setter {
+                    return Ok(None);
+                }
+                parser.open(&TokenKind::LeftParen, "القوس «(» ثم اسم القيمة الجديدة")?;
+                let name = parser.name("اسم القيمة الجديدة")?;
+                parser.close(&TokenKind::RightParen, "القوس «)»")?;
+                Ok(Some(name))
+            });
+            let (body, _) = self.body(keyword, token.span);
+            let place = if setter {
+                &mut property.setter
+            } else {
+                &mut property.getter
+            };
+            if let Some(first) = place {
+                let first = first.stored.span;
+                let message = format!("«{}» مكتوبة مرتين لهذه الخاصية.", keyword.spelling());
+                self.report(
+                    Diagnostic::error("E2002", token.span, message)
+                        .with_related(first, "التعريف الأول"),
+                );
+            } else if let Some(parameter) = parameter {
+                *place = Some(Accessor {
+                    stored: Name {
+                        text: STORED.to_string(),
+                        span: token.span,
+                    },
+                    parameter,
+                    body,
+                });
+            }
+        }
     }
 
     fn condition(&mut self, span: Span) -> StatementKind {
@@ -910,27 +1138,62 @@ impl<'a> Parser<'a> {
         self.node(kind, span, below)
     }
 
+    /// A value with the properties and indexes that are read from it. In
+    /// `أ.ب.ج` the value is `ج`, and an index belongs to the name before it.
     fn postfix(&mut self) -> Parse<Expr> {
-        let first = self.peek();
-        let mut value = if let TokenKind::Identifier(word) = &first.kind {
-            self.advance();
-            let function = Name {
-                text: word.clone(),
-                span: first.span,
-            };
-            if self.at(&TokenKind::LeftParen) {
-                self.nested(|parser| parser.call(function))?
-            } else {
-                name_value(function)
+        let mut path = Vec::new();
+        loop {
+            let first = self.peek();
+            let mut value = self.named_or_primary()?;
+            let mut indexes = Vec::new();
+            while self.at(&TokenKind::LeftBracket) {
+                self.open(&TokenKind::LeftBracket, "«[»")?;
+                let index = self.nested(Self::expression)?;
+                let close = self.close(&TokenKind::RightBracket, "القوس «]»")?;
+                indexes.push((index, close));
             }
-        } else {
-            self.primary()?
-        };
-        while self.at(&TokenKind::LeftBracket) {
-            self.open(&TokenKind::LeftBracket, "«[»")?;
-            let index = self.nested(Self::expression)?;
-            let close = self.close(&TokenKind::RightBracket, "القوس «]»")?;
-            let span = value.span.to(close);
+            let dot = self.peek().span;
+            if self.eat(&TokenKind::Dot) {
+                if matches!(value.kind, ExprKind::Integer(_) | ExprKind::Decimal(_)) {
+                    let error = Diagnostic::error("E3001", dot, "بعد نقطة العدد العشري يأتي رقم.");
+                    return Err(self.report(error.with_hint("اكتب مثلًا: 5.0")));
+                }
+                let ExprKind::Name(text) = value.kind else {
+                    let span = value.span;
+                    let error = Diagnostic::error("E3001", span, "المتوقع قبل النقطة اسم خاصية.");
+                    return Err(
+                        self.report(error.with_hint("تُكتب الخاصية أولًا ثم صاحبها، مثل: اسم.الطالب"))
+                    );
+                };
+                let name = Name {
+                    text,
+                    span: value.span,
+                };
+                path.push((name, indexes));
+                if path.len() > MAX_HEIGHT {
+                    return Err(self.too_complex(first.span));
+                }
+                continue;
+            }
+            value = self.indexed(value, indexes)?;
+            for (name, indexes) in path.into_iter().rev() {
+                let span = name.span.to(value.span);
+                let below = value.height;
+                let kind = ExprKind::Property {
+                    name,
+                    object: Box::new(value),
+                };
+                value = self.node(kind, span, below)?;
+                value = self.indexed(value, indexes)?;
+            }
+            return Ok(value);
+        }
+    }
+
+    fn indexed(&mut self, mut value: Expr, indexes: Vec<(Expr, Span)>) -> Parse<Expr> {
+        for (index, close) in indexes {
+            // The object of a property is written after the index.
+            let span = Span::new(value.span.start, value.span.end.max(close.end));
             let below = value.height.max(index.height);
             let kind = ExprKind::Index {
                 list: Box::new(value),
@@ -939,6 +1202,24 @@ impl<'a> Parser<'a> {
             value = self.node(kind, span, below)?;
         }
         Ok(value)
+    }
+
+    fn named_or_primary(&mut self) -> Parse<Expr> {
+        let first = self.peek();
+        if let TokenKind::Identifier(word) = &first.kind {
+            self.advance();
+            let function = Name {
+                text: word.clone(),
+                span: first.span,
+            };
+            if self.at(&TokenKind::LeftParen) {
+                self.nested(|parser| parser.call(function))
+            } else {
+                Ok(name_value(function))
+            }
+        } else {
+            self.primary()
+        }
     }
 
     fn call(&mut self, function: Name) -> Parse<Expr> {
@@ -1079,7 +1360,7 @@ enum Header {
 
 fn is_block(keyword: Keyword) -> bool {
     use Keyword::*;
-    matches!(keyword, If | While | Repeat | For | Function)
+    matches!(keyword, If | While | Repeat | For | Function | Class)
 }
 
 /// Keywords that open, divide or close a block.
@@ -1131,11 +1412,12 @@ fn matching_brackets(tokens: &[Token]) -> Vec<Option<usize>> {
     closers
 }
 
-/// A name, or an element of a list that has a name.
+/// A name, or a property or element of something that has a name.
 fn is_target(target: &Expr) -> bool {
     match &target.kind {
         ExprKind::Name(_) => true,
         ExprKind::Index { list, .. } => is_target(list),
+        ExprKind::Property { object, .. } => is_target(object),
         _ => false,
     }
 }
@@ -1202,6 +1484,7 @@ fn describe(token: &Token) -> String {
         TokenKind::LeftBracket => "[",
         TokenKind::RightBracket => "]",
         TokenKind::Comma => return "فاصلة".to_string(),
+        TokenKind::Dot => ".",
         TokenKind::Colon => ":",
         TokenKind::Arrow => "->",
         TokenKind::Question => return "علامة استفهام".to_string(),

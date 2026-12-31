@@ -1,5 +1,6 @@
 //! Name resolution and type checking: turns a syntax tree into `ir::Program`.
 
+mod classes;
 mod expressions;
 mod functions;
 mod names;
@@ -13,9 +14,11 @@ use std::collections::{HashMap, HashSet};
 use crate::ast::{self, Node, StatementKind as Syntax};
 use crate::diagnostics::{excerpt, Diagnostic};
 use crate::ir::{
-    Arithmetic, Expr, ExprKind, Local, Program, Statement, StatementKind, Type, Variable,
+    Arithmetic, Expr, ExprKind, Local, Program, Statement, StatementKind, Step, Type, Variable,
 };
+use crate::parser::STORED;
 use crate::source::Span;
+use classes::Class;
 use functions::Signature;
 use names::{closest, suggest};
 
@@ -58,6 +61,11 @@ struct Checker<'a> {
     /// First definition of each function.
     function_names: HashMap<&'a str, usize>,
     signatures: Vec<Signature<'a>>,
+    /// First definition of each class.
+    class_names: HashMap<&'a str, usize>,
+    classes: Vec<Class<'a>>,
+    /// True once the properties of all classes have their types.
+    classes_known: bool,
     /// Names declared at the top level, which functions cannot see.
     outside: HashMap<&'a str, Span>,
     /// The function being checked, or `None` at the top level.
@@ -81,6 +89,8 @@ enum Role {
     Counter,
     /// The variable of a `لكل` loop.
     Item,
+    /// `القيمة` in `قراءة`.
+    Stored,
 }
 
 /// What a value must fit, for messages.
@@ -88,6 +98,7 @@ enum Target<'n> {
     Variable(&'n str),
     Argument(&'n str),
     Result(&'n str),
+    Property(&'n str),
     Element,
     Fallback,
 }
@@ -229,8 +240,8 @@ impl<'a> Checker<'a> {
                     body,
                 }
             }
-            // Functions were checked first.
-            Syntax::Function { .. } | Syntax::Error { .. } => return None,
+            // Functions and classes were checked first.
+            Syntax::Function { .. } | Syntax::Class { .. } | Syntax::Error { .. } => return None,
         };
         Some((kind, false))
     }
@@ -288,6 +299,7 @@ impl<'a> Checker<'a> {
         self.program.variables.push(Local {
             ty,
             by_reference: false,
+            guarded: false,
             changes: false,
         });
         Variable(self.program.variables.len() - 1)
@@ -295,6 +307,17 @@ impl<'a> Checker<'a> {
 
     /// Adds a name to the current scope, unless the scope already has it.
     fn name_variable(&mut self, name: &'a ast::Name, variable: Variable, role: Role) -> bool {
+        if name.text == STORED && self.scopes[0].contains_key(STORED) && self.in_accessor() {
+            self.report(
+                Diagnostic::error(
+                    "E6005",
+                    name.span,
+                    "«القيمة» هنا هي القيمة المخزنة للخاصية، فلا تُستخدم اسمًا جديدًا.",
+                )
+                .with_hint("اختر اسمًا آخر."),
+            );
+            return false;
+        }
         let Some(scope) = self.scopes.last_mut() else {
             return false;
         };
@@ -334,7 +357,7 @@ impl<'a> Checker<'a> {
         value: &ast::Expr,
     ) -> Option<StatementKind> {
         let ast::ExprKind::Name(text) = &target.kind else {
-            return self.assign_element(target, operator, value);
+            return self.assign_inside(target, operator, value);
         };
         let declared = self.lookup(text, target.span);
         // As in `س = س + ص`, the old value is read first.
@@ -355,9 +378,9 @@ impl<'a> Checker<'a> {
         Some(StatementKind::Assign(declared.variable, value))
     }
 
-    /// `ق[أ][ب] = value`. The indexes are evaluated first, then the value, and
-    /// then the indexes are checked.
-    fn assign_element(
+    /// `ق[أ][ب] = value` or `أ.ب.س = value`. The indexes are evaluated first,
+    /// then the value, and then the indexes are checked.
+    fn assign_inside(
         &mut self,
         target: &ast::Expr,
         operator: Option<Span>,
@@ -365,9 +388,23 @@ impl<'a> Checker<'a> {
     ) -> Option<StatementKind> {
         let mut root = target;
         let mut written = Vec::new();
-        while let ast::ExprKind::Index { list, index } = &root.kind {
-            written.push((index, root.span));
-            root = list;
+        loop {
+            root = match &root.kind {
+                ast::ExprKind::Index { list, .. } => {
+                    written.push(root);
+                    list
+                }
+                ast::ExprKind::Property { name, object } => {
+                    if let Some(error) = self.reversed(name, object, root.span) {
+                        self.report(error);
+                        self.expression(value);
+                        return None;
+                    }
+                    written.push(root);
+                    object
+                }
+                _ => break,
+            };
         }
         let ast::ExprKind::Name(name) = &root.kind else {
             return None;
@@ -377,8 +414,28 @@ impl<'a> Checker<'a> {
             Some(declared) => self.read(declared.variable, root.span),
             None => functions::unknown(root.span),
         };
-        let mut indexes = Vec::new();
-        for (index, span) in written.into_iter().rev() {
+        let mut path = Vec::new();
+        let mut setter = None;
+        let mut allowed = true;
+        let steps = written.len();
+        for (position, step) in written.into_iter().rev().enumerate() {
+            let index = match &step.kind {
+                ast::ExprKind::Property { name, .. } => {
+                    let last = position + 1 == steps;
+                    if let Some(found) = self.find_property(name, &element) {
+                        allowed &= self.can_change_property(found, name, last);
+                        setter = self.classes[found.class].properties[found.index].setter;
+                        path.push(Step::Property(found.index));
+                        element = self.property_value(element, found, step.span);
+                    } else {
+                        element = functions::unknown(step.span);
+                    }
+                    continue;
+                }
+                ast::ExprKind::Index { index, .. } => index,
+                _ => continue,
+            };
+            setter = None;
             let index = self.integer_value(index, "رقم العنصر");
             let stored = self.new_variable(Type::Integer);
             let again = Expr {
@@ -386,12 +443,12 @@ impl<'a> Checker<'a> {
                 ty: index.ty.clone(),
                 span: index.span,
             };
-            indexes.push((stored, index));
-            element = self.index(element, again, span);
+            path.push(Step::Index(stored, index));
+            element = self.index(element, again, step.span);
         }
         let mut value = self.expression(value);
         let declared = declared?;
-        if !self.can_change(declared, name, root.span) {
+        if !self.can_change(declared, name, root.span) || !allowed {
             return None;
         }
         // The indexes or the value may have made the list absent.
@@ -401,9 +458,9 @@ impl<'a> Checker<'a> {
                 Diagnostic::error(
                     "E1005",
                     root.span,
-                    "قد تصبح هذه القائمة غائبة قبل تغيير العنصر.",
+                    "قد تصبح هذه القيمة غائبة قبل تغيير ما فيها.",
                 )
-                .with_hint("استدعِ الدالة التي تأخذها بـ«مرجع» في سطر سابق، ثم افحص القائمة."),
+                .with_hint("استدعِ الدالة التي تأخذها بـ«مرجع» في سطر سابق، ثم افحصها."),
             );
             return None;
         }
@@ -412,11 +469,16 @@ impl<'a> Checker<'a> {
             let span = target.span.to(value.span);
             value = self.arithmetic(Arithmetic::Add, element, value, operator, span);
         }
-        let value = self.fit(value, &ty, Target::Element);
+        let into = match &target.kind {
+            ast::ExprKind::Property { name, .. } => Target::Property(&name.text),
+            _ => Target::Element,
+        };
+        let value = self.fit(value, &ty, into);
         self.program.variables[declared.variable.0].changes = true;
-        Some(StatementKind::AssignElement {
+        Some(StatementKind::AssignInside {
             variable: declared.variable,
-            indexes,
+            path,
+            setter,
             value,
         })
     }
@@ -438,6 +500,11 @@ impl<'a> Checker<'a> {
                 "لأنه نسخة يأخذها «لكل» من القائمة",
                 "لتغيير القائمة نفسها اكتب رقم العنصر، مثل: القائمة[0] = 5",
                 "بداية التكرار",
+            ),
+            Role::Stored => (
+                "داخل «قراءة»",
+                "تغيير القيمة المخزنة يكون داخل «تعديل» فقط.",
+                "بداية «قراءة»",
             ),
         };
         self.report(
@@ -558,6 +625,17 @@ impl<'a> Checker<'a> {
         if let Some(declared) = self.find(name) {
             return Some(declared);
         }
+        if self.class_names.contains_key(name) {
+            self.report(
+                Diagnostic::error(
+                    "E5001",
+                    span,
+                    format!("«{}» صنف، وليس قيمة.", excerpt(name)),
+                )
+                .with_hint("لإنشاء كائن منه اكتب بعده قوسين فيهما قيم خصائصه."),
+            );
+            return None;
+        }
         if self.function_names.contains_key(name) || functions::is_built_in(name) {
             self.report(
                 Diagnostic::error(
@@ -612,7 +690,7 @@ impl<'a> Checker<'a> {
                 return Type::Unknown;
             }
             let list = Type::List(Box::new(element));
-            self.use_list(&list);
+            self.use_type(&list);
             return if annotation.nullable {
                 list.nullable()
             } else {
@@ -625,19 +703,20 @@ impl<'a> Checker<'a> {
             "منطقي" => Type::Boolean,
             "نص" => Type::Text,
             "حرف" => Type::Character,
+            _ if self.class_names.contains_key(name) => self.class_type(self.class_names[name]),
             _ => {
                 let error = Diagnostic::error(
                     "E1004",
                     annotation.name.span,
                     format!("النوع «{}» غير معروف.", excerpt(name)),
                 );
-                let known = TYPES;
-                let similar = closest(name, known.into_iter(), &mut self.budget);
+                let known = TYPES.into_iter().chain(self.class_names.keys().copied());
+                let similar = closest(name, known, &mut self.budget);
                 self.report(match similar {
                     Some(similar) => suggest(error, annotation.name.span, similar),
-                    None => {
-                        error.with_hint("الأنواع المتاحة: عدد، عشري، منطقي، نص، حرف، قائمة<...>.")
-                    }
+                    None => error.with_hint(
+                        "الأنواع المتاحة: عدد، عشري، منطقي، نص، حرف، قائمة<...>، أو اسم صنف تعرّفه.",
+                    ),
                 });
                 return Type::Unknown;
             }
@@ -657,13 +736,23 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Notes that the program uses a list type and those inside it.
-    fn use_list(&mut self, ty: &Type) {
+    /// Notes that the program uses a list type or class, and those inside it.
+    fn use_type(&mut self, ty: &Type) {
         match ty {
-            Type::Nullable(inner) => self.use_list(inner),
-            Type::List(element) if !self.program.lists.contains(ty) => {
-                self.use_list(element);
-                self.program.lists.push(ty.clone());
+            // Types are ordered by what they contain, which is not known yet.
+            _ if !self.classes_known => {}
+            Type::Nullable(inner) => self.use_type(inner),
+            Type::List(element) if !self.program.types.contains(ty) => {
+                self.use_type(element);
+                self.program.types.push(ty.clone());
+            }
+            Type::Class(class, _) if !self.classes[*class].used => {
+                self.classes[*class].used = true;
+                for index in 0..self.classes[*class].properties.len() {
+                    let ty = self.classes[*class].properties[index].ty.clone();
+                    self.use_type(&ty);
+                }
+                self.program.types.push(ty.clone());
             }
             _ => {}
         }
@@ -727,7 +816,7 @@ impl<'a> Checker<'a> {
                 let items = items.into_iter();
                 let items = items.map(|item| self.fit(item, element, Target::Element));
                 let items = items.collect();
-                self.use_list(ty);
+                self.use_type(ty);
                 return Expr {
                     kind: ExprKind::List(items),
                     ty: ty.clone(),
@@ -770,6 +859,7 @@ impl<'a> Checker<'a> {
             Target::Variable(name) => format!("نوع «{}» هو", excerpt(name)),
             Target::Argument(name) => format!("نوع المدخل «{}» هو", excerpt(name)),
             Target::Result(name) => format!("نوع ناتج الدالة «{}» هو", excerpt(name)),
+            Target::Property(name) => format!("نوع الخاصية «{}» هو", excerpt(name)),
             Target::Element => "نوع عناصر القائمة هو".to_string(),
             Target::Fallback => "نوع القيمة قبل «والا» هو".to_string(),
         };
@@ -844,10 +934,16 @@ fn may_be_absent(value: &Expr) -> Diagnostic {
         return Diagnostic::error("E1005", value.span, "«لاشيء» ليست قيمة يمكن استخدامها هنا.")
             .with_hint("تُستخدم «لاشيء» مع الأنواع التي تنتهي بـ«؟» فقط.");
     }
+    let hint = if matches!(value.kind, ExprKind::Variable(_)) {
+        "افحصها أولًا، مثل: اذا س != لاشيء، أو أضف قيمة بديلة: س والا 0"
+    } else {
+        // Only a variable stays the same after it is checked.
+        "ضعها في متغير وافحصه، مثل: اذا س != لاشيء، أو أضف قيمة بديلة: س والا 0"
+    };
     Diagnostic::error(
         "E1005",
         value.span,
         format!("هذه القيمة من النوع «{}» وقد تكون غائبة.", value.ty.name()),
     )
-    .with_hint("افحصها أولًا، مثل: اذا س != لاشيء، أو أضف قيمة بديلة: س والا 0")
+    .with_hint(hint)
 }

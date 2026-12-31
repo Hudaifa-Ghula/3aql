@@ -12,7 +12,7 @@
   "wordPattern": { "pattern": "[\\p{L}\\p{N}\\p{M}_]+", "flags": "u" },
   "indentationRules": {
     "increaseIndentPattern": {
-      "pattern": "^\\s*(اذا|إذا|والا|وإلا|ولا|طالما|كرر|لكل|دالة)(?![\\p{L}\\p{N}\\p{M}_])",
+      "pattern": "^\\s*(اذا|إذا|والا|وإلا|ولا|طالما|كرر|لكل|دالة|صنف)(?![\\p{L}\\p{N}\\p{M}_])",
       "flags": "u"
     },
     "decreaseIndentPattern": {

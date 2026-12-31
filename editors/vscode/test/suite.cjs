@@ -101,6 +101,22 @@ const tests = {
     assert.equal(document.getText(), wanted);
   },
 
+  async "indents classes"() {
+    const start = "صنف أ\n    س: عدد\n        تعديل(ج)\n            القيمة = ج";
+    const editor = await open("صنف.aql", start);
+    const { document } = editor;
+    // Each line arrives in one go, then its closing word, as when typing.
+    for (const [word, space] of [["تعديل", 8], ["خاصية", 4], ["صنف", 0]]) {
+      const line = document.lineCount;
+      await editor.edit((edit) => edit.insert(document.lineAt(line - 1).range.end, "\n"));
+      await editor.edit((edit) => edit.insert(document.lineAt(line).range.end, "انهاء"));
+      const wanted = `${" ".repeat(space)}انهاء`;
+      await until(() => document.lineAt(line).text === wanted, word);
+      await editor.edit((edit) => edit.insert(document.lineAt(line).range.end, ` ${word}`));
+    }
+    await diagnostics(document, 0);
+  },
+
   async "moves a closing word to its block"() {
     // Typed in one go, so the rules of VS Code do not take part.
     const editor = await open("محاذاة.aql", "اذا صحيح\n    اطبع(1)\n    ");
@@ -155,6 +171,35 @@ const tests = {
     assert.match(scope("'ب'"), /string\.quoted\.single/);
     assert.match(scope("{{"), /constant\.character\.escape/);
     assert.match(tokens.find((token) => token.c.startsWith("# ")).t, /comment\.line/);
+  },
+
+  async "colors classes"() {
+    const text = [
+      "صنف أ",
+      "خاص رصيد: عدد",
+      "قراءة",
+      "ناتج القيمة",
+      "انهاء قراءة",
+      "انهاء خاصية",
+      "انهاء صنف",
+      "اطبع(سعر.س، القيمة)",
+    ];
+    const { document } = await open("ألوان٢.aql", text.join("\n"));
+    const tokens = await vscode.commands.executeCommand(
+      "_workbench.captureSyntaxTokens",
+      document.uri,
+    );
+    const scopes = (part) =>
+      tokens.filter((token) => token.c.trim() === part).map((token) => token.t);
+    assert.match(scopes("صنف")[0], /storage\.type\.class/);
+    assert.match(scopes("أ")[0], /entity\.name\.type/);
+    assert.match(scopes("خاص")[0], /storage\.modifier/);
+    assert.match(scopes("رصيد")[0], /variable\.other\.property/);
+    assert.match(scopes("قراءة")[0], /storage\.type\.accessor/);
+    assert.match(scopes("سعر")[0], /variable\.other\.property/);
+    // An ordinary name outside a class.
+    assert.match(scopes("القيمة")[0], /variable\.language/);
+    assert.doesNotMatch(scopes("القيمة")[1], /variable\.language/);
   },
 
   /** The server knows every keyword; the coloring rules must keep up. */

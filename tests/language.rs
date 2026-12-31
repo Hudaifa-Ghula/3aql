@@ -545,7 +545,6 @@ fn lists_are_copied_only_when_changed() {
     });
 }
 
-/// Everything is freed, and the result is the same without optimization.
 #[test]
 fn texts_are_released() {
     is_released(
@@ -560,25 +559,6 @@ fn texts_are_released() {
 #[test]
 fn lists_are_released() {
     is_released(LISTS, "2.5", LISTS_OUTPUT);
-}
-
-#[track_caller]
-fn is_released(program: &str, input: &str, expected: &str) {
-    let folder = Folder::new();
-    let main = folder.file("main.aql", program);
-    let output = aql_on("build", &main).arg("--emit-c").output().unwrap();
-    let source = output.stdout;
-    assert_output(&aql_on("check", &main).output().unwrap(), 0, "");
-    std::thread::scope(|scope| {
-        for option in ["-O0", "-O2"] {
-            let (folder, source) = (&folder, &source);
-            scope.spawn(move || {
-                let program = compile_c(folder, source, option);
-                let output = with_input(&mut Command::new(program), input.as_bytes());
-                assert_output(&output, 0, expected);
-            });
-        }
-    });
 }
 
 /// Loops stay fast: a hundred million steps finish well within the limit.

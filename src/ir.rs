@@ -1,6 +1,8 @@
 //! Checked, typed program. Every name is resolved, every conversion is
 //! explicit and every operation knows the type it works on.
 
+use std::rc::Rc;
+
 use crate::source::Span;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,6 +16,8 @@ pub enum Type {
     Choice,
     /// `قائمة<T>`
     List(Box<Type>),
+    /// An object of `Program::classes`, by index, with the name of the class.
+    Class(usize, Rc<str>),
     /// `T؟`. Never nested directly in another `Nullable`.
     Nullable(Box<Type>),
     /// The type of `لاشيء` before it meets a nullable type.
@@ -37,6 +41,7 @@ impl Type {
             Type::Choice => "قيمة تلقائية",
             Type::Nullable(inner) => return format!("{}؟", inner.name()),
             Type::List(element) => return format!("قائمة<{}>", element.name()),
+            Type::Class(_, name) => return name.to_string(),
             Type::Nothing => "لاشيء",
             Type::Undecided => "غير محدد",
             Type::Unknown => "غير معروف",
@@ -77,7 +82,7 @@ impl Type {
     /// True when values share memory that must be counted.
     pub fn is_managed(&self) -> bool {
         match self {
-            Type::Text | Type::Choice | Type::List(_) => true,
+            Type::Text | Type::Choice | Type::List(_) | Type::Class(..) => true,
             Type::Nullable(inner) => inner.is_managed(),
             _ => false,
         }
@@ -93,6 +98,8 @@ pub struct Local {
     pub ty: Type,
     /// A `مرجع` parameter: it stands for a variable of the caller.
     pub by_reference: bool,
+    /// `القيمة` in `تعديل`: it may have no value yet while an object is made.
+    pub guarded: bool,
     /// True when it can change after its first value.
     pub changes: bool,
 }
@@ -102,14 +109,32 @@ pub struct Program {
     /// The variables of all functions and of the top level.
     pub variables: Vec<Local>,
     pub functions: Vec<Function>,
-    /// Every list type in use, after the list types inside it.
-    pub lists: Vec<Type>,
+    pub classes: Vec<Class>,
+    /// Every list type and class in use, after the types inside it.
+    pub types: Vec<Type>,
     pub statements: Vec<Statement>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Class {
+    pub properties: Vec<Property>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Property {
+    pub name: String,
+    pub ty: Type,
+    /// The function that stores a value, instead of storing it directly. Its
+    /// parameters are the stored value and the new one.
+    pub setter: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Function {
     pub name: Span,
+    /// Makes an object of this class from one parameter for each property. It
+    /// has no body of its own.
+    pub constructs: Option<usize>,
     pub parameters: Vec<Variable>,
     /// `None` when the function gives no value.
     pub result: Option<Type>,
@@ -128,12 +153,13 @@ pub struct Statement {
 pub enum StatementKind {
     Declare(Variable, Expr),
     Assign(Variable, Expr),
-    /// Changes one element of the list in `variable`, which can be inside
-    /// further lists. Each index is stored in its variable first, because
-    /// `value` may read the old element.
-    AssignElement {
+    /// Changes one element or property inside `variable`. The path begins at
+    /// the variable.
+    AssignInside {
         variable: Variable,
-        indexes: Vec<(Variable, Expr)>,
+        path: Vec<Step>,
+        /// Stores the value in the property at the end of the path.
+        setter: Option<usize>,
         value: Expr,
     },
     /// Writes the values with spaces between them, then a line end if asked.
@@ -166,6 +192,14 @@ pub enum StatementKind {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    /// The index is stored in the variable first, because the new value may
+    /// read the old element.
+    Index(Variable, Expr),
+    Property(usize),
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Expr {
     pub kind: ExprKind,
     pub ty: Type,
@@ -183,6 +217,8 @@ pub enum ExprKind {
     List(Vec<Expr>),
     /// An index outside the list is reported at the index.
     Index(Box<Expr>, Box<Expr>),
+    /// The stored value of a property, by its index in the class.
+    Property(Box<Expr>, usize),
     /// Integer to decimal.
     Widen(Box<Expr>),
     /// `T` to `T؟`.
@@ -259,7 +295,8 @@ impl Expr {
             | ExprKind::Variable(_)
             | ExprKind::Absent
             | ExprKind::Error => {}
-            ExprKind::Widen(value)
+            ExprKind::Property(value, _)
+            | ExprKind::Widen(value)
             | ExprKind::Wrap(value)
             | ExprKind::Unwrap(value)
             | ExprKind::IsAbsent(value)

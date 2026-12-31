@@ -1,8 +1,8 @@
 # 3aql grammar
 
-Version 0.5, for the current language. The compiler runs everything here.
+Version 0.6, for the current language. The compiler runs everything here.
 
-Version history: 0.1 (Phase 1) one `اطبع("...")` statement; 0.2 (Phase 2) the full MVP syntax; 0.3 (Phase 3) the same syntax, with the meaning of values and operators below; 0.4 (Phase 4) character literals, and the meaning of functions, input and `والا`; 0.5 (Phase 5) lists and `لكل`. Two choices of the owner were added to 0.5: single and double quotes mean the same, and `إلى` is accepted.
+Version history: 0.1 (Phase 1) one `اطبع("...")` statement; 0.2 (Phase 2) the full MVP syntax; 0.3 (Phase 3) the same syntax, with the meaning of values and operators below; 0.4 (Phase 4) character literals, and the meaning of functions, input and `والا`; 0.5 (Phase 5) lists and `لكل`. Two choices of the owner were added to 0.5: single and double quotes mean the same, and `إلى` is accepted. 0.6 (Phase 7) classes and the property dot.
 
 Notation: `{x}` zero or more, `[x]` optional, `a | b` choice, quoted text literal, `NL` a line end.
 
@@ -41,21 +41,21 @@ escape     = '\"' | "\'" | '\\' | '\n'
 | `انهاء` | `إنهاء` |
 | `او` | `أو` |
 | `الى` | `إلى` |
-| `متغير` `ثابت` `طالما` `كرر` `مرات` `من` `بخطوة` `لكل` `في` `دالة` `ناتج` `مرجع` `و` `ليس` `صحيح` `خطأ` `لاشيء` | |
+| `متغير` `ثابت` `طالما` `كرر` `مرات` `من` `بخطوة` `لكل` `في` `دالة` `صنف` `ناتج` `مرجع` `و` `ليس` `صحيح` `خطأ` `لاشيء` | |
 
-Only whole words match: `ولادة` is an ordinary identifier. Type names and built-in functions such as `عدد`, `اطبع` and `طول` are ordinary identifiers in the grammar.
+Only whole words match: `ولادة` is an ordinary identifier. `خاص`, `عام`, `خاصية`, `قراءة`, `تعديل` and `القيمة` have a meaning only inside a class, and are ordinary names everywhere else. Type names and built-in functions such as `عدد`, `اطبع` and `طول` are ordinary identifiers in the grammar.
 
 ## Statements
 
 ```text
 program     = { [ statement ] NL }
 statement   = declaration | assignment | call | return
-            | if | while | repeat | foreach | function
+            | if | while | repeat | foreach | function | class
 block       = NL { [ statement ] NL }
 
 declaration = ("متغير" | "ثابت") identifier [ ":" type | "؟" ] "=" expression
 assignment  = target ("=" | "+=") expression
-target      = identifier { index }
+target      = path
 return      = "ناتج" [ expression ]
 
 if          = "اذا" expression block
@@ -71,10 +71,16 @@ function    = "دالة" identifier "(" [ parameter { "," parameter } ] ")"
               [ "->" type ] block "انهاء" "دالة"
 parameter   = [ "مرجع" ] identifier ":" type [ "=" expression ]
 
+class       = "صنف" identifier NL { [ property ] NL } "انهاء" "صنف"
+property    = [ "خاص" | "عام" ] [ "ثابت" ] identifier ":" type
+              [ NL { [ accessor ] NL } "انهاء" "خاصية" ]
+accessor    = "قراءة" block "انهاء" "قراءة"
+            | "تعديل" "(" identifier ")" block "انهاء" "تعديل"
+
 type        = identifier [ "<" type ">" ] [ "؟" ]
 ```
 
-Functions are defined only at the top level of a file.
+Functions and classes are defined only at the top level of a file.
 
 ## Expressions
 
@@ -87,7 +93,9 @@ order       = sum [ ("<" | "<=" | ">" | ">=") sum ]
 sum         = product { ("+" | "-") product }
 product     = unary { ("*" | "/" | "%") unary }
 unary       = ("-" | "ليس") unary | postfix
-postfix     = primary { index }
+postfix     = primary { index } | path
+path        = { identifier { index } "." } last
+last        = identifier { index } | call { index } | "(" expression ")" { index }
 index       = "[" expression "]"
 primary     = integer | decimal | text | "صحيح" | "خطأ" | "لاشيء"
             | identifier | call | list | "(" expression ")"
@@ -109,6 +117,7 @@ list        = "[" [ expression { "," expression } ] "]"
 | `نص` | UTF-8 text | As it is |
 | `حرف` | One Unicode character: `متغير س: حرف = "س"` | As it is |
 | `قائمة<T>` | Any number of values of type `T`: `[1، 2، 3]` | `[1، 2، 3]`, with texts and characters in quotes |
+| A class | An object: one value for each property | Not directly |
 | `T؟` | A value of type `T`, or `لاشيء` | Not directly: see "Values that may be absent" |
 
 | Operators | Operands | Result |
@@ -172,6 +181,40 @@ A declaration without a type takes the type of its value, and the type never cha
 - `ثابت` lists and the variable of `لكل` cannot be changed.
 - `لكل س في ق` goes over the list as it was when the loop started, even if the body changes `ق`.
 
+## Classes
+
+```text
+صنف طالب
+    اسم: نص
+    ثابت رقم: عدد
+    خاص ملاحظة: نص
+    عمر: عدد
+        قراءة
+            ناتج القيمة
+        انهاء قراءة
+        تعديل(قيمة_جديدة)
+            اذا قيمة_جديدة >= 0
+                القيمة = قيمة_جديدة
+            انهاء اذا
+        انهاء تعديل
+    انهاء خاصية
+انهاء صنف
+```
+
+- `طالب("علي"، 7، ""، 25)` makes an object. Values are given like arguments, in the order of the properties or by name, and none can be left out.
+- The property comes before its owner: `اسم.الطالب`, and `اسم.مقرر.الطالب` for the name of the course of the student. An index belongs to the name it follows: `درجات[0].الطالب` is the first grade, and `اسم.الطلاب[0]` the name of the first student.
+- An object behaves as a value. After `ب = أ`, changing `ب` does not change `أ`, also for the objects and lists inside. A `مرجع` parameter reaches the caller's object.
+- Properties are changed through a variable that can change: not `ثابت`, not the variable of `لكل`, not the result of a call. A `ثابت` property, and everything inside it, gets its value only when the object is made.
+- A `خاص` property is used only in the accessors of its own class, on any object of it. Its value is still given when an object is made. `عام` is the default and can be written.
+- `قراءة` gives the value when the property is read, and `تعديل` receives the value when it is changed, also when the object is made. Without one of them, that half works as usual.
+- In both, `القيمة` is the stored value. `قراءة` cannot change it. `تعديل` may leave it as it is, and so refuse the new value. When this happens while the object is made there is nothing to keep, and the program stops with R4001; reading `القيمة` before that first value stops it with R4002.
+- An accessor sees `القيمة`, its parameter and its own variables, not the other properties. It cannot declare another `القيمة`.
+- What is inside a property with an accessor cannot be changed directly (E6006). Copy it, change the copy and assign it.
+- `+=` on a property reads through `قراءة` and stores through `تعديل`.
+- A class has 1 to 64 properties and at most 256 values, counting those of the objects inside it. It cannot contain itself, also not through a list or `؟`.
+- Objects cannot be printed, converted to text or compared.
+- A class and a function cannot have the same name, but a variable or property can be called like a class: `مقرر: مقرر`.
+
 ## Failures and `والا`
 
 Conversions and input can fail. `value والا fallback` evaluates `value` once, and evaluates `fallback` only if a conversion or input written inside `value` fails. Both have the same type; a `عدد` fallback fits a `عشري` value. Without `والا` a failure stops the program with an R3xxx error.
@@ -201,4 +244,6 @@ These are working defaults. Changing them later could affect programs.
 - `اطبع` puts one space between values.
 - Lists print as they are written, with `، ` between the elements.
 
-Not in this version: recovery blocks after `والا`, dictionaries, classes and the property dot.
+- A property directly before the dot is never a call: `اسم().س` is an error.
+
+Not in this version: recovery blocks after `والا`, dictionaries, methods and inheritance.

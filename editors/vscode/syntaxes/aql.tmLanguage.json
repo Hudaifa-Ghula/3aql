@@ -11,6 +11,9 @@
       "include": "#texts"
     },
     {
+      "include": "#class"
+    },
+    {
       "include": "#code"
     }
   ],
@@ -124,7 +127,7 @@
         },
         {
           "name": "storage.type.aql",
-          "match": "(?<![\\p{L}\\p{N}\\p{M}_])(?:متغير|ثابت|دالة)(?![\\p{L}\\p{N}\\p{M}_])"
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])(?:متغير|ثابت|دالة|صنف)(?![\\p{L}\\p{N}\\p{M}_])"
         },
         {
           "name": "storage.modifier.aql",
@@ -141,6 +144,10 @@
         {
           "name": "constant.language.aql",
           "match": "(?<![\\p{L}\\p{N}\\p{M}_])(?:صحيح|خطأ|لاشيء)(?![\\p{L}\\p{N}\\p{M}_])"
+        },
+        {
+          "name": "variable.other.property.aql",
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])[\\p{L}_][\\p{L}\\p{N}\\p{M}_]*(?=\\s*(?:\\[[^\\]]*\\]\\s*)*\\.)"
         },
         {
           "name": "support.function.aql",
@@ -165,6 +172,83 @@
         {
           "name": "keyword.operator.aql",
           "match": "\\+=|->|==|!=|<=|>=|[-+*/%=<>?؟]"
+        },
+        {
+          "name": "punctuation.accessor.aql",
+          "match": "\\."
+        }
+      ]
+    },
+    "class": {
+      "name": "meta.class.aql",
+      "begin": "(?<![\\p{L}\\p{N}\\p{M}_])(صنف)\\s+([\\p{L}_][\\p{L}\\p{N}\\p{M}_]*)",
+      "end": "(?<![\\p{L}\\p{N}\\p{M}_])(انهاء|إنهاء)\\s+(صنف)(?![\\p{L}\\p{N}\\p{M}_])",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.aql"
+        },
+        "2": {
+          "name": "entity.name.type.class.aql"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "keyword.control.aql"
+        },
+        "2": {
+          "name": "storage.type.class.aql"
+        }
+      },
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.aql",
+          "match": "#.*$"
+        },
+        {
+          "include": "#texts"
+        },
+        {
+          "match": "^\\s*(?:(خاص|عام)\\s+)?(?:(ثابت)\\s+)?([\\p{L}_][\\p{L}\\p{N}\\p{M}_]*)(?=\\s*:)",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.aql"
+            },
+            "2": {
+              "name": "storage.modifier.aql"
+            },
+            "3": {
+              "name": "variable.other.property.aql"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(قراءة)(?=\\s*(?:#|$))|^\\s*(تعديل)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "storage.type.accessor.aql"
+            },
+            "2": {
+              "name": "storage.type.accessor.aql"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])(انهاء|إنهاء)\\s+(قراءة|تعديل|خاصية)(?![\\p{L}\\p{N}\\p{M}_])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.aql"
+            },
+            "2": {
+              "name": "storage.type.accessor.aql"
+            }
+          }
+        },
+        {
+          "name": "variable.language.stored.aql",
+          "match": "(?<![\\p{L}\\p{N}\\p{M}_])القيمة(?![\\p{L}\\p{N}\\p{M}_])"
+        },
+        {
+          "include": "#code"
         }
       ]
     }

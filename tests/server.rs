@@ -340,6 +340,78 @@ fn completes_unfinished_lines() {
     assert!(!editor.completions("متغير س = |").contains(&"س".to_string()));
 }
 
+/// In a class only its own words fit, and its accessors see `القيمة`.
+#[test]
+fn completes_classes() {
+    let mut editor = Editor::ready();
+    let class = "متغير خارجي = 1
+صنف حساب
+  @1
+  رصيد: @2
+    قراءة
+      ناتج @3
+    انهاء قراءة
+    @4
+    تعديل(جديد)
+      @5
+    انهاء تعديل
+  انهاء خاصية
+انهاء صنف
+متغير س = @6";
+    let own = [
+        "خاص",
+        "ثابت",
+        "خاصية",
+        "صنف",
+        "قراءة",
+        "تعديل",
+        "القيمة",
+        "جديد",
+        "خارجي",
+        "حساب",
+        "نص",
+        "اطبع",
+    ];
+    for (at, expected) in [
+        ("@1", vec!["خاص", "ثابت", "صنف"]),
+        ("@2", vec!["حساب", "نص"]),
+        (
+            "@3",
+            vec!["قراءة", "القيمة", "حساب", "نص", "اطبع", "ثابت", "صنف"],
+        ),
+        ("@4", vec!["قراءة", "تعديل", "خاصية"]),
+        (
+            "@5",
+            vec![
+                "تعديل",
+                "القيمة",
+                "جديد",
+                "حساب",
+                "نص",
+                "اطبع",
+                "ثابت",
+                "صنف",
+            ],
+        ),
+        ("@6", vec!["خارجي", "حساب", "نص", "اطبع", "ثابت", "صنف"]),
+    ] {
+        let text = class.replace(at, "|").replace("رصيد: @2", "رصيد: عدد");
+        let text = ["@1", "@3", "@4", "@5", "@6"]
+            .iter()
+            .fold(text, |text, mark| text.replace(mark, ""));
+        let mut offered = editor.completions(&text);
+        offered.retain(|name| own.contains(&name.as_str()));
+        let mut expected = expected;
+        offered.sort();
+        expected.sort();
+        assert_eq!(offered, expected, "{at}");
+    }
+    // Unfinished classes too.
+    let offered = editor.completions("صنف حساب\n  |");
+    assert!(offered.contains(&"خاص".to_string()), "{offered:?}");
+    assert!(editor.completions("صنف |").is_empty());
+}
+
 /// Every position in a program, also outside it, gets an answer.
 #[test]
 fn survives_any_position() {

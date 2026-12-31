@@ -1,5 +1,6 @@
 //! Syntax tree for the MVP grammar in docs/grammar.md.
 
+use crate::lexer::Keyword;
 use crate::source::Span;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -13,7 +14,18 @@ pub struct Program {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Block {
     pub span: Span,
-    pub function: bool,
+    /// The word that opened it.
+    pub keyword: Keyword,
+}
+
+impl Block {
+    /// True when names outside the block cannot be used in it.
+    pub fn is_closed(&self) -> bool {
+        matches!(
+            self.keyword,
+            Keyword::Function | Keyword::Class | Keyword::Getter | Keyword::Setter
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,6 +91,10 @@ pub enum StatementKind {
         result: Option<Type>,
         body: Vec<Statement>,
     },
+    Class {
+        name: Name,
+        properties: Vec<Property>,
+    },
     Return(Option<Expr>),
     /// A statement, or the opening line of a block, that could not be parsed.
     /// `body` keeps what was inside the block.
@@ -99,6 +115,26 @@ pub struct Parameter {
     pub name: Name,
     pub annotation: Type,
     pub default: Option<Expr>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Property {
+    pub private: bool,
+    pub constant: bool,
+    pub name: Name,
+    pub annotation: Type,
+    pub getter: Option<Accessor>,
+    pub setter: Option<Accessor>,
+}
+
+/// The `قراءة` or `تعديل` that a property defines for itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Accessor {
+    /// `القيمة`, at the word that opens the accessor.
+    pub stored: Name,
+    /// The new value that `تعديل` receives.
+    pub parameter: Option<Name>,
+    pub body: Vec<Statement>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,6 +187,11 @@ pub enum ExprKind {
     Index {
         list: Box<Expr>,
         index: Box<Expr>,
+    },
+    /// `name.object`
+    Property {
+        name: Name,
+        object: Box<Expr>,
     },
     Error,
 }
@@ -245,6 +286,13 @@ pub fn walk<'a>(statements: &'a [Statement], visit: &mut dyn FnMut(Node<'a>)) {
             StatementKind::Function { body, .. } | StatementKind::Error { body } => {
                 walk(body, visit)
             }
+            StatementKind::Class { properties, .. } => {
+                for property in properties {
+                    for accessor in property.getter.iter().chain(&property.setter) {
+                        walk(&accessor.body, visit);
+                    }
+                }
+            }
             StatementKind::Return(value) => value.iter().for_each(|value| walk_expr(value, visit)),
         }
     }
@@ -262,6 +310,7 @@ pub fn walk_expr<'a>(expr: &'a Expr, visit: &mut dyn FnMut(Node<'a>)) {
         }
         ExprKind::List(items) => items.iter().for_each(|item| walk_expr(item, visit)),
         ExprKind::Unary { operand, .. } => walk_expr(operand, visit),
+        ExprKind::Property { object, .. } => walk_expr(object, visit),
         ExprKind::Binary { left, right, .. } => {
             walk_expr(left, visit);
             walk_expr(right, visit);

@@ -25,7 +25,7 @@ Write in Arabic or English.
 
 ### Build and test
 
-Install Rust (1.101.0 was used) with rustfmt and clippy, and a C compiler as the [README](README.md#install-on-windows) explains. Then, from this folder:
+Install Rust (1.101.0 was used) with rustfmt and clippy, and a C compiler. GCC from [w64devkit](https://github.com/skeeto/w64devkit) was used for testing. Keep it in a folder without Arabic letters in its path, and set `AQL_CC` to the full path of `gcc.exe`. Then, from this folder:
 
 ```powershell
 cargo build --release
@@ -64,6 +64,6 @@ cargo test --workspace
 | `src/`, `runtime/` | Compiler, language server and the C runtime |
 | `editors/vscode/` | VS Code extension |
 | `docs/` | Guides in Arabic, and the exact grammar and error codes in English |
-| `installer/` | Windows installer. Its downloads are not released yet |
+| `installer/` | Windows installer: wizard, zip and one-line command |
 | `examples/`, `tests/` | Sample programs and tests |
 | `tools/` | Generator of `src/identifier_tables.rs` (Python 3) |

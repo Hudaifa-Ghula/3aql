@@ -8,8 +8,6 @@ Three ways, with the same result. All are for one Windows account, need no admin
 | **One line** | In PowerShell: `irm https://raw.githubusercontent.com/Hudaifa-Ghula/3aql/main/installer/install.ps1 \| iex` |
 | **Zip** | Unpack `aql-<version>-windows-x64.zip` where it should stay, then run `powershell -ExecutionPolicy Bypass -File aql\setup.ps1`. Leave `setup.ps1` out to change nothing on the account and run `aql\bin\aql.exe` directly, with `AQL_CC` set to `aql\toolchain\bin\gcc.exe`. |
 
-**Not available yet:** the wizard, the zip and the one-line command need a release that contains them. Until then, install as the [main README](../README.md) explains.
-
 Anyone who has Rust can also build `aql` from source, see the main README, and use any GCC or Clang through PATH or `AQL_CC`.
 
 The wizard is not signed, so Windows SmartScreen can warn about an unknown publisher.

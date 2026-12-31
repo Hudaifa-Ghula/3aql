@@ -48,10 +48,10 @@
 
 - **يعمل:** المتغيرات والحساب والنصوص والشروط والتكرار والدوال والإدخال والقوائم، ورسائل الخطأ بالعربية، وإضافة VS Code التي تعرض الملفات من اليمين إلى اليسار.
 - **لم يُبنَ بعد:** الكائنات، واكتشاف الأعضاء في المحرر. ولم نقس السرعة بعد.
-- جُرّب على ويندوز (x86-64) فقط، ويحتاج إلى مترجم C مثل GCC.
+- جُرّب على ويندوز (x86-64) فقط، ومعالج التثبيت يضيف معه مترجم C الذي يحتاج إليه.
 - طول القائمة ثابت، ولا ترى الدوال المتغيرات التي خارجها.
 - نافذة Windows Terminal تعرض العربية بترتيب خاطئ. لوحة «عقل» في VS Code تعرضها بترتيبها الصحيح.
-- الإضافة جديدة ولم تُراجع مراجعة مستقلة بعد.
+- في الإضافة 0.2.2، قد لا يعمل تحديد النص بالفأرة في ملف كان مفتوحًا عند تشغيل VS Code. اضغط `Ctrl+B` مرتين ليعود.
 
 </div>
 
@@ -79,7 +79,7 @@ The language can still change, and programs may need edits after an update.
 |---|---|
 | Variables, numbers, texts, conditions, loops, functions, input, conversions, absent values, lists | Working |
 | Error messages in Arabic, and as JSON for other programs | Working |
-| VS Code extension: right-to-left editing, coloring, live errors, completion, running programs | Working, but new and not independently reviewed yet |
+| VS Code extension: right-to-left editing, coloring, live errors, completion, running programs | Working, with the known problems below |
 | Objects | Not built yet |
 | Two-way member discovery in the editor | Not built yet |
 | Benchmarks | Not done, so there are no speed claims |
@@ -88,14 +88,17 @@ Known limits:
 
 - Only Windows (x86-64) has been tested. Linux and macOS have never been built or run.
 - Lists have a fixed length, and functions do not see variables declared outside them.
-- Right-to-left editing relies on a CSS rule, because VS Code has no official setting for it. A future VS Code version could break it. Arrow keys and mouse clicks in such files have had little testing by a person.
+- Right-to-left editing relies on a CSS rule, because VS Code has no official setting for it. A future VS Code version could break it.
+- In extension 0.2.2, the mouse cannot select text in a file that was already open when VS Code started. Hiding and showing the side bar with `Ctrl+B` fixes it until the next start.
 - Windows Terminal lays Arabic out from left to right ([known issue](https://github.com/microsoft/terminal/issues/538)), so Arabic output looks wrong there. The text itself is correct.
 
 ### Install on Windows
 
-1. Install a C compiler, which `aql` needs to build and run programs. GCC from [w64devkit](https://github.com/skeeto/w64devkit) was used for testing. Keep it in a folder without Arabic letters in its path, then put its `bin` folder on `PATH` or set `AQL_CC` to the full path of `gcc.exe`.
-2. For VS Code, download the `.vsix` file from [Releases](https://github.com/Hudaifa-Ghula/3aql/releases) and run `code --install-extension` with its path. It contains its own copy of `aql.exe`.
-3. For the command line, download `aql.exe` from [Releases](https://github.com/Hudaifa-Ghula/3aql/releases) and put its folder on `PATH`. The file is not signed, so Windows may warn about it.
+**The easy way:** download and run the file that ends in `-setup.exe` from the newest [release](https://github.com/Hudaifa-Ghula/3aql/releases) that has one. The wizard is in Arabic and English and needs no administrator rights. It installs `aql` and GCC, and sets up VS Code if you have it. The wizard is not signed, so Windows may warn about an unknown publisher.
+
+**Without the wizard**, there is a zip and a one-line PowerShell command. The [installer guide](installer/README.md) explains both, what they change and how to uninstall.
+
+**With your own compiler:** download only `aql.exe` or the `.vsix` file from the same release. Put GCC or Clang on `PATH`, or set `AQL_CC` to its full path. GCC cannot run from a folder with Arabic letters in its path.
 
 Finished programs run without `aql` or a C compiler.
 

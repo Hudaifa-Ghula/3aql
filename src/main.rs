@@ -247,8 +247,14 @@ fn compile(program: &Program, source: &SourceFile, verbose: bool) -> Result<Buil
 
 /// Runs only the executable that was just built, never one from an earlier build.
 fn run(built: &Built, verbose: bool) -> i32 {
-    match Command::new(built.executable()).status() {
-        Ok(status) => status.code().unwrap_or(FAILURE),
+    match interrupt::run(&mut Command::new(built.executable())) {
+        Ok(status) => status.code().unwrap_or_else(|| {
+            if interrupt::requested() {
+                INTERRUPTED
+            } else {
+                FAILURE
+            }
+        }),
         Err(error) => {
             report("خطأ [T1004]\nنجح البناء، لكن تعذر تشغيل البرنامج الناتج.\n");
             if verbose {

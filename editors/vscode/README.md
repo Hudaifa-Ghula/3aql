@@ -11,6 +11,9 @@
 - **التشغيل:** زر ▷ أعلى المحرر، أو `Ctrl+F5`. يُحفظ الملف أولًا، ويعمل البرنامج في نافذة أوامر VS Code: فيها يظهر الناتج، وفيها تكتب ما يطلبه البرنامج، ويوقفه `Ctrl+C`.
 - **الأوامر:** افتح نافذة أوامر جديدة في VS Code واكتب مثلًا `aql run main.aql`. تجد النافذة برنامج `aql` الذي يأتي مع الإضافة دون إعداد.
 - **الكتل الجاهزة:** اكتب `اذا` أو `كرر` أو `طالما` أو `لكل` أو `دالة` ثم اختر الاقتراح الذي يضيف سطر الإغلاق.
+- **الخصائص من الجهتين:** اكتب الخاصية ثم نقطة، مثل `اسم.`، فتظهر المتغيرات التي لها هذه الخاصية. أو حدد الكائن واختر من قائمة الزر الأيمن «اختر خاصية»، فتُكتب الخاصية قبله.
+- **أجزاء الصنف:** ضع المؤشر داخل صنف واختر «اكتب أجزاء الصنف» من القائمة نفسها. حدد ما تريد من `قراءة` و`تعديل` وكائن جديد، وترى معاينة، ولا يتغير الملف إلا بعد موافقتك.
+- **معنى الاسم:** ضع الفأرة فوق اسم لترى نوعه.
 - **الإصلاح السريع:** `Ctrl+.` فوق الخطأ إذا كان له تصحيح آمن.
 
 لا يعمل أي برنامج إلا عندما تطلب تشغيله.
@@ -26,5 +29,7 @@
 ---
 
 **English.** Whole `.aql` files are shown from right to left, with coloring, live Arabic diagnostics, completion, snippets and a Run button. `aql` is included; you also need GCC or Clang, found on `PATH` or chosen once with a button. Programs run in the terminal of VS Code, where you type their input and stop them with `Ctrl+C`. New terminals there also find `aql`.
+
+Type a property and a dot (`اسم.`) to see the variables that have it, or select an object and use **Choose Member** to pick one of its properties. **Write Class Parts** shows the accessors a class has without saying so, and a line that makes an object. You pick, see a preview, and the file changes only after you confirm. Hovering over a name shows its type.
 
 VS Code offers no setting for right-to-left editing, so the extension asks for it with a CSS rule on a decoration. The file is never changed. If a future version ignores the rule, lines go back to the left; `aql.rightToLeft` turns it off. Line numbers stay on the left. The built-in terminal follows the same kind of rule: Arabic lines start at the right, prompts and paths at the left (`aql.terminalRightToLeft`). The mouse still counts columns from the left there, so select whole lines, and the last letter of a full line can be cut off. This needs `terminal.integrated.gpuAcceleration` to be `off`, which the extension makes the default for every terminal in every project; that can slow down terminals with much output. With word wrap off, the end of a long line cannot be reached.

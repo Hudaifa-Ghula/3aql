@@ -4,6 +4,7 @@ mod classes;
 mod expressions;
 mod functions;
 mod names;
+pub mod place;
 
 pub use functions::BUILT_IN;
 
@@ -72,6 +73,8 @@ struct Checker<'a> {
     function: Option<usize>,
     budget: usize,
     diagnostics: Vec<Diagnostic>,
+    /// The place an editor asks about, and what is known there.
+    watched: Option<place::Watch<'a>>,
 }
 
 #[derive(Clone, Copy)]
@@ -123,6 +126,7 @@ impl<'a> Checker<'a> {
         let mut checked = Vec::new();
         let mut returns = false;
         for statement in statements {
+            self.watch_statement(statement.span);
             // Also when its value is wrong, which has an error of its own.
             returns |= matches!(statement.kind, Syntax::Return(_));
             if let Some((kind, ends)) = self.statement(statement) {
@@ -241,7 +245,12 @@ impl<'a> Checker<'a> {
                 }
             }
             // Functions and classes were checked first.
-            Syntax::Function { .. } | Syntax::Class { .. } | Syntax::Error { .. } => return None,
+            Syntax::Function { .. } | Syntax::Class { .. } => return None,
+            // Only an editor asks about a program with errors.
+            Syntax::Error { body } => {
+                self.block(body);
+                return None;
+            }
         };
         Some((kind, false))
     }
@@ -307,6 +316,7 @@ impl<'a> Checker<'a> {
 
     /// Adds a name to the current scope, unless the scope already has it.
     fn name_variable(&mut self, name: &'a ast::Name, variable: Variable, role: Role) -> bool {
+        self.watch_name(name.span, variable, role);
         if name.text == STORED && self.scopes[0].contains_key(STORED) && self.in_accessor() {
             self.report(
                 Diagnostic::error(

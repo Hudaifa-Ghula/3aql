@@ -49,6 +49,14 @@ npm ci
 npm run package
 ```
 
+To test the extension inside VS Code, build the compiler, then run this in the same folder, with `AQL_VSCODE` set to the VS Code program:
+
+```powershell
+node test\run.mjs
+```
+
+On Linux without a screen, start it with `xvfb-run -a`.
+
 Before a pull request, these must pass:
 
 ```powershell

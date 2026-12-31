@@ -430,6 +430,63 @@ fn completes_classes() {
     assert!(editor.completions("صنف |").is_empty());
 }
 
+/// What the commands of the extension ask for.
+#[test]
+fn answers_the_extension() {
+    let mut editor = Editor::ready();
+    editor.open("صنف أ\nاسم: نص\nانهاء صنف\nمتغير س = أ(\"🧪\")\nاطبع(\"🧪\"، س)\n");
+    let at = |version: u32, line: u32, from: u32, to: u32| {
+        format!(
+            r#""textDocument":{{"uri":"{URI}","version":{version}}},"range":{{"start":{{"line":{line},"character":{from}}},"end":{{"line":{line},"character":{to}}}}}"#
+        )
+    };
+    let answer = editor.request("aql/members", &format!("{{{}}}", at(1, 4, 11, 12)));
+    let property = &path(&answer, "result.properties").as_array().unwrap()[0];
+    assert_eq!(field(property, "text").as_str(), Some("اسم.س"));
+    assert_eq!(field(property, "type").as_str(), Some("نص"));
+    assert_eq!(
+        path(&answer, "result.range.start.character").as_index(),
+        Some(11)
+    );
+
+    let answer = editor.request(
+        "aql/classParts",
+        &format!(r#"{{{},"wanted":[0]}}"#, at(1, 1, 0, 0)),
+    );
+    let missing = path(&answer, "result.missing").as_array().unwrap();
+    let kinds: Vec<_> = missing
+        .iter()
+        .map(|part| field(part, "kind").as_str())
+        .collect();
+    assert_eq!(kinds, [Some("getter"), Some("setter"), Some("object")]);
+    let edit = &path(&answer, "result.edits").as_array().unwrap()[0];
+    assert_eq!(path(edit, "range.start.line").as_index(), Some(1));
+    assert_eq!(
+        field(edit, "newText").as_str(),
+        Some("\n    قراءة\n        ناتج القيمة\n    انهاء قراءة\nانهاء خاصية")
+    );
+
+    // The text that the user saw is no longer there.
+    for method in ["aql/members", "aql/classParts"] {
+        let answer = editor.request(method, &format!("{{{}}}", at(7, 4, 11, 12)));
+        assert!(path(&answer, "result.problem")
+            .as_str()
+            .unwrap()
+            .contains("تغيّر"));
+    }
+    let position =
+        format!(r#"{{"textDocument":{{"uri":"{URI}"}},"position":{{"line":4,"character":11}}}}"#);
+    let answer = editor.request("textDocument/hover", &position);
+    assert_eq!(
+        path(&answer, "result.contents.value").as_str(),
+        Some("متغير س: أ")
+    );
+    assert_eq!(
+        path(&answer, "result.range.end.character").as_index(),
+        Some(12)
+    );
+}
+
 /// Every position in a program, also outside it, gets an answer.
 #[test]
 fn survives_any_position() {

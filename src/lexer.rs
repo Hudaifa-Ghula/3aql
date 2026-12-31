@@ -504,7 +504,7 @@ fn in_table(table: &[(u32, u32)], c: char) -> bool {
     table.get(index).is_some_and(|(first, _)| *first <= code)
 }
 
-fn starts_identifier(c: char) -> bool {
+pub fn starts_identifier(c: char) -> bool {
     in_table(identifier_tables::START, c)
 }
 

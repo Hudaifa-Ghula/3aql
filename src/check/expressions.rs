@@ -16,6 +16,7 @@ impl Checker<'_> {
     /// It only selects how `ادخل` reads its line.
     pub(super) fn expression_as(&mut self, expr: &ast::Expr, wanted: Option<&Type>) -> Expr {
         let span = expr.span;
+        self.watch_value(span);
         let (kind, ty) = match &expr.kind {
             Syntax::Integer(digits) => return self.integer(digits, false, span),
             Syntax::Decimal(digits) => match digits.parse::<f64>() {

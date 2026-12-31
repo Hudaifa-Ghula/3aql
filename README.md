@@ -80,19 +80,19 @@ The language can still change, and programs may need edits after an update.
 | Variables, numbers, texts, conditions, loops, functions, input, conversions, absent values, lists | Working |
 | Error messages in Arabic, and as JSON for other programs | Working |
 | VS Code extension: right-to-left editing, coloring, live errors, completion, running programs | Working, with the known problems below |
-| Classes with private and constant properties and accessors | New: only in the source, not independently reviewed yet |
-| Two-way member discovery in the editor | Not built yet |
+| Classes with private and constant properties and accessors | New: only in the source, not in the download yet |
+| Choosing a property from the object, or the object from the property, in the editor | New: only in the source, tested on Linux and not yet on Windows |
 | Benchmarks | Not done, so there are no speed claims |
 
 Known limits:
 
-- Only Windows (x86-64) has been tested. Linux and macOS have never been built or run.
+- Downloads are for Windows (x86-64) only. On Linux (x86-64) the source builds and its tests pass, but there is no package. macOS has never been built or run.
 - Lists have a fixed length, and functions do not see variables declared outside them.
 - Right-to-left editing relies on a CSS rule, because VS Code has no official setting for it. A future VS Code version could break it.
 - In the VS Code terminal, Arabic lines are shown right to left, but the mouse can only select whole lines correctly. The extension turns terminal GPU acceleration off by default in every project, which can slow down terminals with much output.
 - Windows Terminal lays Arabic out from left to right ([known issue](https://github.com/microsoft/terminal/issues/538)), so Arabic output looks wrong there. The text itself is correct.
 
-**The source here is newer than the download.** [Release 0.2.0](https://github.com/Hudaifa-Ghula/3aql/releases/tag/v0.2.0) has extension 0.2.2. There, programs run in a separate panel called عقل, the VS Code terminal shows Arabic in the wrong order, and the mouse cannot select text in a file that was already open when VS Code started (press `Ctrl+B` twice to fix it). The source has `aql` 0.3.0 and extension 0.4.0, which change all three and add classes. They will be in the next release.
+**The source here is newer than the download.** [Release 0.2.0](https://github.com/Hudaifa-Ghula/3aql/releases/tag/v0.2.0) has extension 0.2.2. There, programs run in a separate panel called عقل, the VS Code terminal shows Arabic in the wrong order, and the mouse cannot select text in a file that was already open when VS Code started (press `Ctrl+B` twice to fix it). The source has `aql` 0.4.0 and extension 0.5.0, which change all three and add classes. They will be in the next release.
 
 ### Install on Windows
 

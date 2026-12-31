@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { LanguageClient } from "vscode-languageclient/node";
 
 import { rightToLeft, terminalRightToLeft } from "./direction";
+import { discovery } from "./discovery";
 import { indentBlocks } from "./indentation";
 import { environment, findAql, findCompiler, type Problem, type Settings } from "./tools";
 
@@ -21,6 +22,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     rightToLeft(),
     terminalRightToLeft(),
     indentBlocks(),
+    discovery(() => client),
     vscode.commands.registerCommand("aql.run", run),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("aql.path")) {

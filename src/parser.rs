@@ -25,6 +25,19 @@ pub fn parse(tokens: &[Token], lines: &LineIndex) -> (Program, Vec<Diagnostic>) 
     (program, parser.diagnostics)
 }
 
+/// Reads some tokens that are one value and nothing else.
+pub fn parse_value(tokens: &[Token], lines: &LineIndex) -> Option<Expr> {
+    let mut parser = Parser::new(tokens, lines, 0);
+    let value = parser.expression().ok()?;
+    let whole = parser.at(&TokenKind::End) && parser.diagnostics.is_empty();
+    whole.then_some(value)
+}
+
+/// Reads the path, call or name that some tokens begin with.
+pub fn parse_path(tokens: &[Token], lines: &LineIndex) -> Option<Expr> {
+    Parser::new(tokens, lines, 0).postfix().ok()
+}
+
 /// Proof that the problem is already in the diagnostics.
 #[derive(Debug)]
 struct Reported;

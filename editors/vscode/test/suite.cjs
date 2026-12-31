@@ -143,6 +143,142 @@ const tests = {
     assert.notEqual(editor.get("unicodeHighlight.invisibleCharacters"), false);
   },
 
+  async "offers the owners of a property after the dot"() {
+    for (const [line, expected] of [
+      ["اطبع(اسم.)", ["teacher", "الطالب", "المادة"]],
+      ["اطبع(راتب.)", ["teacher"]],
+      ["اطبع(اسم.مقرر.)", ["الطالب"]],
+    ]) {
+      const editor = await open(`أصحاب ${expected.length}-${line.length}.aql`, `${SCHOOL}${line}\n`);
+      const at = editor.document.positionAt(SCHOOL.length + line.length - 1);
+      const list = await vscode.commands.executeCommand(
+        "vscode.executeCompletionItemProvider",
+        editor.document.uri,
+        at,
+        ".",
+      );
+      assert.deepEqual(list.items.map((item) => item.label), expected);
+    }
+  },
+
+  async "writes the same text from both sides"() {
+    const wanted = `${SCHOOL}اطبع("🧪"، اسم.مقرر.الطالب، 1)\n`;
+    const line = 'اطبع("🧪"، اسم.مقرر.، 1)';
+    // From the property: typing the dot shows the list.
+    const first = await open("من الخاصية.aql", `${SCHOOL}${line.replace("مقرر.", "مقرر")}\n`);
+    const end = first.document.positionAt(SCHOOL.length + line.indexOf("مقرر.") + 4);
+    first.selection = new vscode.Selection(end, end);
+    await vscode.commands.executeCommand("type", { text: "." });
+    await until(async () => (await inWorkbench(suggestions)).join() === "الطالب");
+    await vscode.commands.executeCommand("acceptSelectedSuggestion");
+    await until(() => first.document.getText() === wanted);
+
+    // From the object, one property at a time.
+    const second = await open("من الكائن.aql", `${SCHOOL}اطبع("🧪"، الطالب، 1)\n`);
+    const { document } = second;
+    second.selection = select(document, "الطالب، 1", "الطالب");
+    await choose("aql.chooseMember", ["اسم", "مقرر"], 1);
+    await until(() => document.getText(second.selection) === "مقرر.الطالب");
+    const before = document.getText();
+    await choose("aql.chooseMember", ["اسم"], 0);
+    await until(() => document.getText() === wanted);
+    await vscode.commands.executeCommand("undo");
+    assert.equal(document.getText(), before);
+    await vscode.commands.executeCommand("redo");
+    assert.equal(document.getText(), first.document.getText());
+    for (const saved of [first.document, document]) {
+      await diagnostics(saved, 0);
+      assert.equal(await runFile(saved), 0);
+      await onScreen("🧪 برمجة 1");
+      assert.equal(fs.readFileSync(saved.fileName, "utf8"), wanted);
+    }
+  },
+
+  async "leaves the file alone when nothing is chosen or it changed"() {
+    const text = `${SCHOOL}اطبع(teacher)\n`;
+    const editor = await open("إلغاء.aql", text);
+    const { document } = editor;
+    editor.selection = select(document, "teacher)", "teacher");
+    const { ended: cancelled } = await ask("aql.chooseMember", ["اسم", "راتب"]);
+    await vscode.commands.executeCommand("workbench.action.closeQuickOpen");
+    await cancelled;
+    assert.equal(document.getText(), text);
+    assert.ok(!document.isDirty);
+
+    editor.selection = select(document, "teacher)", "teacher");
+    const { ended: stale } = await ask("aql.chooseMember", ["اسم", "راتب"]);
+    await editor.edit((edit) => edit.insert(new vscode.Position(0, 0), "# سطر\n"));
+    await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+    await stale;
+    assert.equal(document.getText(), `# سطر\n${text}`);
+  },
+
+  async "shows class parts before it writes them"() {
+    const text = "صنف أ\n    س: عدد\n    ثابت ص: نص\nانهاء صنف\nاطبع(س.أ(5، \"\"))\n";
+    const editor = await open("أجزاء.aql", text);
+    const { document } = editor;
+    const labels = ["قراءة: س", "تعديل: س", "قراءة: ص", "كائن جديد: أ_جديد"];
+    // The selected lines are marked already.
+    editor.selection = new vscode.Selection(1, 0, 2, 4);
+    const written = text
+      .replace("س: عدد\n", `س: عدد\n${GETTER}\n${SETTER}    انهاء خاصية\n`)
+      .replace("ص: نص\n", `ص: نص\n${GETTER}    انهاء خاصية\n`);
+    for (const answer of [1, 0]) {
+      const { ended } = await ask("aql.writeClassParts", labels);
+      await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+      await until(async () => (await inWorkbench(quickPick)).join() === "اكتبها في الملف,ألغِ");
+      const shown = vscode.workspace.textDocuments.find(({ uri }) => uri.scheme === "aql-preview");
+      assert.equal(shown.getText(), written);
+      assert.equal(document.getText(), text, "the preview changed the file");
+      for (let step = 0; step < answer; step += 1) {
+        await vscode.commands.executeCommand("workbench.action.quickOpenSelectNext");
+      }
+      await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+      await ended;
+      assert.equal(document.getText(), answer === 0 ? written : text);
+      const again = await vscode.window.showTextDocument(document);
+      again.selection = new vscode.Selection(1, 0, 2, 4);
+    }
+    await diagnostics(document, 0);
+    // Only the new object is left to write.
+    const { ended } = await ask("aql.writeClassParts", labels.slice(3));
+    await vscode.commands.executeCommand("workbench.action.closeQuickOpen");
+    await ended;
+    await vscode.commands.executeCommand("undo");
+    assert.equal(document.getText(), text);
+  },
+
+  async "explains names under the mouse"() {
+    const text = `${SCHOOL}متغير student = الطالب\nاطبع(اسم.student)\n`;
+    const editor = await open("شرح.aql", text);
+    const { document } = editor;
+    const explained = async (from, part) => {
+      const { start } = select(document, from, part);
+      const [hover] = await vscode.commands.executeCommand(
+        "vscode.executeHoverProvider",
+        document.uri,
+        start,
+      );
+      assert.equal(document.getText(hover.range), part);
+      return hover.contents[0].value.replaceAll("&nbsp;", " ");
+    };
+    assert.match(await explained("student)", "student"), /^متغير student: طالب$/);
+    assert.match(await explained("اسم.student", "اسم"), /خاصية في الصنف «طالب»/);
+    // Saved, opened again and broken: the same places are found.
+    await document.save();
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    const again = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(document.uri));
+    assert.equal(again.document.getText(), text);
+    const wrong = select(again.document, "student)", "student");
+    await again.edit((edit) => edit.replace(wrong, "studnet"));
+    const [error] = await diagnostics(again.document, 1);
+    assert.equal(again.document.getText(error.range), "studnet");
+    await again.edit((edit) => edit.replace(error.range, "student"));
+    await diagnostics(again.document, 0);
+    assert.equal(await runFile(again.document), 0);
+    await onScreen("علي");
+  },
+
   async "offers safe edits"() {
     const { document } = await open("إصلاح.aql", "أذا صحيح\nانهاء اذا\n");
     const errors = await diagnostics(document);
@@ -388,6 +524,72 @@ const tests = {
   },
 };
 
+/** Only the teacher has a salary and only the student has a course. */
+const SCHOOL = `صنف مقرر
+    اسم: نص
+انهاء صنف
+صنف طالب
+    اسم: نص
+    مقرر: مقرر
+انهاء صنف
+صنف معلم
+    اسم: نص
+    راتب: عدد
+انهاء صنف
+ثابت المادة = مقرر("برمجة")
+متغير الطالب = طالب("علي"، المادة)
+متغير teacher = معلم("سلمى"، 900)
+`;
+
+const GETTER = "        قراءة\n            ناتج القيمة\n        انهاء قراءة\n";
+const SETTER =
+  "        تعديل(قيمة_جديدة)\n            القيمة = قيمة_جديدة\n        انهاء تعديل\n";
+
+/** Selects `part` at the last place where the file contains `from`. */
+function select(document, from, part) {
+  const start = document.getText().lastIndexOf(from);
+  assert.ok(start >= 0, from);
+  return new vscode.Selection(
+    document.positionAt(start),
+    document.positionAt(start + part.length),
+  );
+}
+
+/** Starts a command and waits until it asks for one of these. */
+async function ask(command, labels) {
+  const ended = vscode.commands.executeCommand(command);
+  await until(async () => (await inWorkbench(quickPick)).join() === labels.join());
+  // In an object, because `await` would wait for the command itself.
+  return { ended };
+}
+
+/** Runs a command and chooses the item with this number. */
+async function choose(command, labels, index) {
+  const { ended } = await ask(command, labels);
+  for (let step = 0; step < index; step += 1) {
+    await vscode.commands.executeCommand("workbench.action.quickOpenSelectNext");
+  }
+  await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+  await ended;
+}
+
+/** The items of the list at the top of the window. Runs in the page. */
+function quickPick() {
+  const list = document.querySelector(".quick-input-widget");
+  if (list === null || list.offsetWidth === 0) {
+    return [];
+  }
+  const rows = [...list.querySelectorAll(".quick-input-list .monaco-list-row")];
+  rows.sort((a, b) => a.dataset.index - b.dataset.index);
+  return rows.map((row) => row.querySelector(".label-name").textContent.replace(/\u00a0/g, " "));
+}
+
+/** The suggestions beside the cursor. Runs in the page. */
+function suggestions() {
+  const rows = document.querySelectorAll(".suggest-widget.visible .monaco-list-row .label-name");
+  return [...rows].map((row) => row.textContent);
+}
+
 async function open(name, text) {
   const file = path.join(folder, name);
   fs.writeFileSync(file, text);
@@ -532,7 +734,7 @@ function terminalRows() {
 function runsOf(name) {
   if (process.platform !== "win32") {
     const list = (...rest) =>
-      spawnSync("pgrep", rest).stdout.toString().trim().split("\n").filter(Boolean);
+      spawnSync("pgrep", rest, { env: { ...process.env, LC_ALL: "C.UTF-8" } }).stdout.toString().trim().split("\n").filter(Boolean);
     const runs = list("-f", `aql run .*${name}`);
     return [...runs, ...runs.flatMap((id) => list("-P", id))].map(Number);
   }

@@ -593,8 +593,55 @@ fn live_output_is_shown_while_the_program_works() {
     assert_eq!(line.expect("nothing was shown"), "بدأ\n".as_bytes());
 }
 
+/// Sends a signal to `aql` alone, while it builds and while the program runs.
+#[cfg(unix)]
+#[test]
+fn a_signal_ends_the_build_or_the_program() {
+    use std::io::Read;
+
+    let folder = Folder::new();
+    let file = folder.file("main.aql", "طالما صحيح\n    اطبع(1)\nانهاء طالما\n");
+    for (signal, running) in [
+        ("-INT", false),
+        ("-INT", true),
+        ("-TERM", true),
+        ("-HUP", true),
+    ] {
+        let temporary = Folder::new();
+        let mut child = aql_on("run", &file)
+            .env("TMPDIR", &temporary.0)
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut output = child.stdout.take().unwrap();
+        if running {
+            output.read_exact(&mut [0; 100]).unwrap();
+        } else {
+            let start = std::time::Instant::now();
+            while temporary.entries() == 0 {
+                assert!(start.elapsed().as_secs() < 30, "the build never started");
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        }
+        let id = child.id().to_string();
+        assert!(Command::new("kill")
+            .args([signal, &id])
+            .status()
+            .unwrap()
+            .success());
+        // The end of the output shows that the program is gone too.
+        std::io::copy(&mut output, &mut std::io::sink()).unwrap();
+        assert_eq!(
+            child.wait().unwrap().code(),
+            Some(130),
+            "{signal} {running}"
+        );
+        assert_eq!(temporary.entries(), 0);
+    }
+}
+
 /// The output ends only when no program holds the other end of the pipe.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_program_ends_with_the_aql_that_started_it() {
     use std::io::Read;

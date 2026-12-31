@@ -1,8 +1,8 @@
 # 3aql grammar
 
-Version 0.6, for the current language. The compiler runs everything here.
+Version 0.7, for the current language. The compiler runs everything here.
 
-Version history: 0.1 (Phase 1) one `اطبع("...")` statement; 0.2 (Phase 2) the full MVP syntax; 0.3 (Phase 3) the same syntax, with the meaning of values and operators below; 0.4 (Phase 4) character literals, and the meaning of functions, input and `والا`; 0.5 (Phase 5) lists and `لكل`. Two choices of the owner were added to 0.5: single and double quotes mean the same, and `إلى` is accepted. 0.6 (Phase 7) classes and the property dot.
+Version history: 0.1 (Phase 1) one `اطبع("...")` statement; 0.2 (Phase 2) the full MVP syntax; 0.3 (Phase 3) the same syntax, with the meaning of values and operators below; 0.4 (Phase 4) character literals, and the meaning of functions, input and `والا`; 0.5 (Phase 5) lists and `لكل`. Two choices of the owner were added to 0.5: single and double quotes mean the same, and `إلى` is accepted. 0.6 (Phase 7) classes and the property dot. 0.7 (Phase 8) accessors that only do what happens without them.
 
 Notation: `{x}` zero or more, `[x]` optional, `a | b` choice, quoted text literal, `NL` a line end.
 
@@ -210,6 +210,7 @@ A declaration without a type takes the type of its value, and the type never cha
 - In both, `القيمة` is the stored value. `قراءة` cannot change it. `تعديل` may leave it as it is, and so refuse the new value. When this happens while the object is made there is nothing to keep, and the program stops with R4001; reading `القيمة` before that first value stops it with R4002.
 - An accessor sees `القيمة`, its parameter and its own variables, not the other properties. It cannot declare another `القيمة`.
 - What is inside a property with an accessor cannot be changed directly (E6006). Copy it, change the copy and assign it.
+- A `قراءة` whose only statement is `ناتج القيمة`, and a `تعديل` that only stores its parameter in `القيمة`, count as not written. Adding them changes nothing, so E6006 does not apply to that property.
 - `+=` on a property reads through `قراءة` and stores through `تعديل`.
 - A class has 1 to 64 properties and at most 256 values, counting those of the objects inside it. It cannot contain itself, also not through a list or `؟`.
 - Objects cannot be printed, converted to text or compared.

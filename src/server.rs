@@ -8,6 +8,7 @@ use std::io::{self, BufRead, Write};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 
+use crate::class_parts::{self, Kind};
 use crate::diagnostics::Diagnostic;
 use crate::editor::{self, SymbolKind};
 use crate::json::{self, string, Value};
@@ -162,7 +163,8 @@ impl Server<'_> {
                     &format!(
                         "{{\"capabilities\":{{\"positionEncoding\":\"utf-16\",\
                          \"textDocumentSync\":{{\"openClose\":true,\"change\":1}},\
-                         \"completionProvider\":{{}},\
+                         \"completionProvider\":{{\"triggerCharacters\":[\".\"]}},\
+                         \"hoverProvider\":true,\
                          \"codeActionProvider\":{{\"codeActionKinds\":[\"quickfix\"]}}}},\
                          \"serverInfo\":{{\"name\":\"aql\",\"version\":{}}}}}",
                         string(env!("CARGO_PKG_VERSION"))
@@ -180,6 +182,19 @@ impl Server<'_> {
             (State::Ready, "textDocument/completion") => match self.completion(parameters) {
                 Some(items) => self.answer(id, &items),
                 None => self.fail(id, INVALID_PARAMS, "Unknown document or position"),
+            },
+            (State::Ready, "textDocument/hover") => match self.hover(parameters) {
+                Some(shown) => self.answer(id, &shown),
+                None => self.fail(id, INVALID_PARAMS, "Unknown document or position"),
+            },
+            // These two are for the commands of the extension.
+            (State::Ready, "aql/members") => match self.members(parameters) {
+                Some(members) => self.answer(id, &members),
+                None => self.fail(id, INVALID_PARAMS, "Unknown document or range"),
+            },
+            (State::Ready, "aql/classParts") => match self.class_parts(parameters) {
+                Some(parts) => self.answer(id, &parts),
+                None => self.fail(id, INVALID_PARAMS, "Unknown document or range"),
             },
             (State::Ready, "textDocument/codeAction") => {
                 self.check_changed()?;
@@ -284,14 +299,112 @@ impl Server<'_> {
                     SymbolKind::Constant => (21, "ثابت"),
                 };
                 let name = string(&symbol.name);
+                let detail = match &symbol.ty {
+                    Some(ty) => format!("{detail}: {ty}"),
+                    None => detail.to_string(),
+                };
                 format!(
                     "{{\"label\":{name},\"kind\":{kind},\"detail\":{},\"sortText\":\"{order:05}\",\
                      \"textEdit\":{{\"range\":{edited},\"newText\":{name}}}}}",
-                    string(detail)
+                    string(&detail)
                 )
             })
             .collect();
         Some(format!("[{}]", items.join(",")))
+    }
+
+    fn hover(&self, parameters: &Value) -> Option<String> {
+        let (_, document) = self.document(parameters)?;
+        let source = &document.source;
+        let offset = offset(parameters.get("position")?, source)?;
+        let program = crate::parse(source).program;
+        let Some((span, text)) = editor::hover(source.text().ok()?, &program, offset) else {
+            return Some("null".to_string());
+        };
+        Some(format!(
+            "{{\"contents\":{{\"kind\":\"plaintext\",\"value\":{}}},\"range\":{}}}",
+            string(&text),
+            range(span, source)
+        ))
+    }
+
+    /// The document and range of a command, or what to tell the user when the
+    /// text is no longer the one they saw.
+    fn selection(&self, parameters: &Value) -> Option<Result<(&SourceFile, Span), String>> {
+        let (_, document) = self.document(parameters)?;
+        let version = parameters.get("textDocument")?.get("version");
+        if version.is_some_and(|version| Some(version.render()) != document.version) {
+            return Some(Err("تغيّر الملف. أعد المحاولة.".to_string()));
+        }
+        let source = &document.source;
+        let wanted = parameters.get("range")?;
+        let start = offset(wanted.get("start")?, source)?;
+        let end = offset(wanted.get("end")?, source)?;
+        Some(Ok((source, Span::new(start, end.max(start)))))
+    }
+
+    /// The properties that can be written before the selected object.
+    fn members(&self, parameters: &Value) -> Option<String> {
+        let found = self.selection(parameters)?.and_then(|(source, selected)| {
+            let text = source.text().map_err(|error| error.message)?;
+            let program = crate::parse(source).program;
+            let members = editor::members(text, &program, selected)?;
+            let properties = members.properties.iter().map(|property| {
+                format!(
+                    "{{\"name\":{},\"type\":{},\"text\":{}}}",
+                    string(&property.name),
+                    string(&property.ty),
+                    string(&format!("{}.{}", property.name, members.written))
+                )
+            });
+            let properties: Vec<String> = properties.collect();
+            Ok(format!(
+                "{{\"range\":{},\"properties\":[{}]}}",
+                range(members.object, source),
+                properties.join(",")
+            ))
+        });
+        Some(found.unwrap_or_else(problem))
+    }
+
+    /// The parts that can be added to the selected class, and the edits that add
+    /// those in `wanted`.
+    fn class_parts(&self, parameters: &Value) -> Option<String> {
+        let wanted = parameters.get("wanted").and_then(Value::as_array);
+        let wanted: Vec<usize> = (wanted.unwrap_or(&[]).iter())
+            .filter_map(Value::as_index)
+            .collect();
+        let found = self.selection(parameters)?.and_then(|(source, selected)| {
+            let text = source.text().map_err(|error| error.message)?;
+            let parsed = crate::parse(source);
+            let parts = class_parts::missing(text, &parsed, selected)?;
+            let edits = class_parts::insertions(text, &parsed, selected, &wanted)?;
+            let missing = parts.missing.iter().map(|part| {
+                let kind = match part.kind {
+                    Kind::Getter => "getter",
+                    Kind::Setter => "setter",
+                    Kind::Object => "object",
+                };
+                format!(
+                    "{{\"kind\":\"{kind}\",\"name\":{},\"selected\":{}}}",
+                    string(&part.name),
+                    part.selected
+                )
+            });
+            let missing: Vec<String> = missing.collect();
+            let edits = edits.iter().map(|(at, text)| {
+                let place = range(Span::new(*at, *at), source);
+                format!("{{\"range\":{place},\"newText\":{}}}", string(text))
+            });
+            let edits: Vec<String> = edits.collect();
+            Ok(format!(
+                "{{\"class\":{},\"missing\":[{}],\"edits\":[{}]}}",
+                string(&parts.class),
+                missing.join(","),
+                edits.join(",")
+            ))
+        });
+        Some(found.unwrap_or_else(problem))
     }
 
     /// The safe edits of the diagnostics in a range.
@@ -326,6 +439,11 @@ impl Server<'_> {
         }
         Some(format!("[{}]", actions.join(",")))
     }
+}
+
+/// What to tell the user when a command cannot go on.
+fn problem(message: String) -> String {
+    format!("{{\"problem\":{}}}", string(&message))
 }
 
 fn shown(diagnostic: &Diagnostic, uri: &str, source: &SourceFile) -> String {

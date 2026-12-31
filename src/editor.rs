@@ -2,10 +2,12 @@
 
 use std::collections::HashSet;
 
-use crate::ast::{walk, Name, Node, Program, Property, StatementKind};
+use crate::ast::{walk, Expr, ExprKind, Name, Node, Program, Property, StatementKind};
 use crate::check;
-use crate::lexer::{continues_identifier, Keyword};
-use crate::source::Span;
+use crate::check::place::{Found, Meaning, Place, Step};
+use crate::lexer::{self, continues_identifier, Keyword, Token};
+use crate::parser;
+use crate::source::{SourceFile, Span};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SymbolKind {
@@ -20,6 +22,8 @@ pub enum SymbolKind {
 pub struct Symbol {
     pub name: String,
     pub kind: SymbolKind,
+    /// The type of a variable, where it matters for the choice.
+    pub ty: Option<String>,
 }
 
 /// The words that can be completed at an offset, nearest names first.
@@ -31,18 +35,9 @@ pub struct Completions {
 }
 
 pub fn completions(text: &str, program: &Program, offset: usize) -> Completions {
-    let line_start = text[..offset].rfind(['\n', '\r']).map_or(0, |at| at + 1);
-    let before = &text[line_start..offset];
-    let is_word = continues_identifier;
-    let start = before
-        .char_indices()
-        .rev()
-        .take_while(|(_, c)| is_word(*c))
-        .last()
-        .map_or(offset, |(at, _)| line_start + at);
-    let after = &text[offset..];
-    let end = offset + after.find(|c| !is_word(c)).unwrap_or(after.len());
-    let word = Span::new(start, end);
+    let line_start = line_start(text, offset);
+    let word = word_at(text, offset);
+    let start = word.start;
     let mut symbols = Vec::new();
     match context(&text[line_start..start]) {
         Context::None => {}
@@ -50,6 +45,9 @@ pub fn completions(text: &str, program: &Program, offset: usize) -> Completions 
             symbols = names(program, offset, word);
             symbols.retain(|symbol| symbol.kind == SymbolKind::Type);
             symbols.extend(types());
+        }
+        Context::Code if text[line_start..start].trim_end().ends_with('.') => {
+            symbols = owners(text, line_start, word);
         }
         Context::Code => {
             let words = class_words(program, offset);
@@ -61,6 +59,7 @@ pub fn completions(text: &str, program: &Program, offset: usize) -> Completions 
             symbols.extend(check::BUILT_IN.iter().map(|name| Symbol {
                 name: name.to_string(),
                 kind: SymbolKind::Function,
+                ty: None,
             }));
             symbols.extend(Keyword::spellings().map(keyword));
         }
@@ -68,10 +67,276 @@ pub fn completions(text: &str, program: &Program, offset: usize) -> Completions 
     Completions { word, symbols }
 }
 
+fn line_start(text: &str, offset: usize) -> usize {
+    text[..offset].rfind(['\n', '\r']).map_or(0, |at| at + 1)
+}
+
+/// The word around an offset, or an empty span there.
+fn word_at(text: &str, offset: usize) -> Span {
+    let letters = text[..offset].chars().rev();
+    let before = letters.take_while(|c| continues_identifier(*c));
+    let start = offset - before.map(char::len_utf8).sum::<usize>();
+    let after = &text[offset..];
+    let end = after.find(|c| !continues_identifier(c));
+    Span::new(start, offset + end.unwrap_or(after.len()))
+}
+
+/// The variables that fit after the dot before `word`.
+fn owners(text: &str, line_start: usize, word: Span) -> Vec<Symbol> {
+    let Some(path) = path_before(&text[line_start..word.start]) else {
+        return Vec::new();
+    };
+    let rest = &text[word.end..];
+    let rest = &rest[..rest.find(['\n', '\r']).unwrap_or(rest.len())];
+    let indexes = indexes_after(rest);
+    // A name in place of the missing one, so that the line can be understood.
+    let source = SourceFile::new(
+        "",
+        [&text[..word.start], "_", &text[word.end..]]
+            .concat()
+            .into_bytes(),
+    );
+    let program = crate::parse(&source).program;
+    let owners = Place::new(&program, word.start).owners(&path, indexes);
+    owners.into_iter().map(variable).collect()
+}
+
+fn variable(found: Found) -> Symbol {
+    Symbol {
+        name: found.name,
+        kind: if found.constant {
+            SymbolKind::Constant
+        } else {
+            SymbolKind::Variable
+        },
+        ty: Some(found.ty),
+    }
+}
+
+/// The names of `أ.ب[0].` at the end of a line that stops after a dot.
+fn path_before(line: &str) -> Option<Vec<Step>> {
+    let mut rest = line.trim_end();
+    let mut path = Vec::new();
+    while let Some(before) = rest.strip_suffix('.') {
+        rest = before.trim_end();
+        let mut indexes = 0;
+        while rest.ends_with(']') {
+            let mut depth = 0;
+            let open = rest.char_indices().rev().find(|(_, c)| {
+                depth += match c {
+                    ']' => 1,
+                    '[' => -1,
+                    _ => 0,
+                };
+                depth == 0
+            });
+            rest = rest[..open?.0].trim_end();
+            indexes += 1;
+        }
+        let name = word_at(rest, rest.len());
+        let name = &rest[name.start..];
+        if !name.starts_with(lexer::starts_identifier) || Keyword::from_word(name).is_some() {
+            return None;
+        }
+        rest = rest[..rest.len() - name.len()].trim_end();
+        path.push(Step {
+            name: name.to_string(),
+            indexes,
+        });
+    }
+    path.reverse();
+    Some(path)
+}
+
+fn indexes_after(rest: &str) -> usize {
+    let mut depth = 0;
+    let mut indexes = 0;
+    for c in rest.chars() {
+        match c {
+            '[' => depth += 1,
+            ']' if depth > 0 => {
+                depth -= 1;
+                indexes += usize::from(depth == 0);
+            }
+            _ if depth > 0 || matches!(c, ' ' | '\t') => {}
+            _ => break,
+        }
+    }
+    indexes
+}
+
+/// The object that the editor asked about, and the properties that can be
+/// written before it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Members {
+    pub object: Span,
+    /// The object as it is written after the dot.
+    pub written: String,
+    pub properties: Vec<Found>,
+}
+
+/// The properties of the selected object. When nothing is selected, the object
+/// begins with the word at the cursor. An error says why there are none.
+pub fn members(text: &str, program: &Program, selected: Span) -> Result<Members, String> {
+    let choose = || Err("حدد كائنًا أولًا، مثل: الطالب أو مقرر.الطالب".to_string());
+    let part = &text[selected.start..selected.end];
+    let start = selected.start + (part.len() - part.trim_start().len());
+    let mut object = Span::new(start, start.max(selected.start + part.trim_end().len()));
+    if part.trim().is_empty() {
+        let word = word_at(text, selected.start);
+        match path_at(text, word) {
+            Some(path) => object = path.span,
+            None => return choose(),
+        }
+    }
+    let line = line_start(text, object.start);
+    if !matches!(context(&text[line..object.start]), Context::Code) {
+        return choose();
+    }
+    let letter = |c: Option<char>| c.is_some_and(continues_identifier);
+    let (before, inside, after) = (
+        &text[..object.start],
+        &text[object.start..object.end],
+        &text[object.end..],
+    );
+    let cuts_word = letter(before.chars().next_back()) && letter(inside.chars().next())
+        || letter(inside.chars().next_back()) && letter(after.chars().next());
+    if cuts_word {
+        return Err("حدد الاسم كاملًا.".to_string());
+    }
+    // `س` is not the object in `س.ص` and `س(1)`, nor in `س: نص`.
+    match after.trim_start_matches([' ', '\t']).chars().next() {
+        Some('.') => return Err("حدد المسار إلى آخره، مثل: مقرر.الطالب".to_string()),
+        Some('(' | ':') => return choose(),
+        _ => {}
+    }
+    if names_something(program, object) {
+        return choose();
+    }
+    let Some(value) =
+        parser::parse_value(&tokens(text, object), SourceFile::new("", vec![]).lines())
+    else {
+        return choose();
+    };
+    let properties = Place::new(program, object.start).members(&value)?;
+    let is_final = matches!(
+        value.kind,
+        ExprKind::Name(_)
+            | ExprKind::Call { .. }
+            | ExprKind::Property { .. }
+            | ExprKind::Index { .. }
+    );
+    let written = if is_final || inside.starts_with('(') && value.span == object {
+        inside.to_string()
+    } else {
+        format!("({inside})")
+    };
+    Ok(Members {
+        object,
+        written,
+        properties,
+    })
+}
+
+/// The tokens of a part of the text, with their places in the whole.
+fn tokens(text: &str, part: Span) -> Vec<Token> {
+    // Blanks take the place of what comes before it.
+    let blank = " ".repeat(part.start);
+    lexer::lex(&(blank + &text[part.start..part.end])).0
+}
+
+/// The path, call or name that begins with a word.
+fn path_at(text: &str, word: Span) -> Option<Expr> {
+    if word.start == word.end {
+        return None;
+    }
+    let rest = &text[word.start..];
+    let line = rest.find(['\n', '\r']).unwrap_or(rest.len());
+    let tokens = tokens(text, Span::new(word.start, word.start + line));
+    parser::parse_path(&tokens, SourceFile::new("", vec![]).lines())
+}
+
+/// True where a name is given to something and is not a value.
+fn names_something(program: &Program, at: Span) -> bool {
+    let mut found = false;
+    let mut check = |name: &Name| found |= name.span == at;
+    walk(&program.statements, &mut |node| match node {
+        Node::Statement(statement) => match &statement.kind {
+            StatementKind::Declare { name, .. } => check(name),
+            StatementKind::RepeatRange { variable, .. }
+            | StatementKind::ForEach { variable, .. } => check(variable),
+            StatementKind::Class { properties, .. } => {
+                let accessors = properties.iter().flat_map(|property| &property.setter);
+                accessors
+                    .flat_map(|setter| &setter.parameter)
+                    .for_each(&mut check);
+            }
+            _ => {}
+        },
+        Node::Expr(expr) => {
+            if let ExprKind::Call { arguments, .. } = &expr.kind {
+                let names = arguments.iter().flat_map(|argument| &argument.name);
+                names.for_each(&mut check);
+            }
+        }
+    });
+    found
+}
+
+/// What to say about the name at an offset, with the place of the name.
+pub fn hover(text: &str, program: &Program, offset: usize) -> Option<(Span, String)> {
+    let word = word_at(text, offset);
+    let line = line_start(text, word.start);
+    let name = Name {
+        text: text[word.start..word.end].to_string(),
+        span: word,
+    };
+    if !name.text.starts_with(lexer::starts_identifier) || Keyword::from_word(&name.text).is_some()
+    {
+        return None;
+    }
+    let code = matches!(context(&text[line..word.start]), Context::Code);
+    let path = if code { path_at(text, word) } else { None };
+    let path = path.filter(|path| path.span.start == word.start);
+    // The name of an argument is not a variable.
+    let path = path.filter(|_| !names_something(program, word));
+    let title = |found: &Found| format!("{}: {}", found.name, found.ty);
+    let kind = |found: &Found, kind: &str| {
+        if found.constant {
+            format!("{kind} ثابتة")
+        } else {
+            kind.to_string()
+        }
+    };
+    let text = match Place::new(program, word.start).meaning(&name, path.as_ref())? {
+        Meaning::Variable(found) => {
+            let kind = if found.constant {
+                "ثابت"
+            } else {
+                "متغير"
+            };
+            format!("{kind} {}", title(&found))
+        }
+        Meaning::Property(found, class) => {
+            format!(
+                "{}\n{} في الصنف «{class}»",
+                title(&found),
+                kind(&found, "خاصية")
+            )
+        }
+        Meaning::Stored(found, class) => format!(
+            "القيمة: {}\nالقيمة المخزنة للخاصية «{}» في الصنف «{class}»",
+            found.ty, found.name
+        ),
+    };
+    Some((word, text))
+}
+
 fn keyword(name: &str) -> Symbol {
     Symbol {
         name: name.to_string(),
         kind: SymbolKind::Keyword,
+        ty: None,
     }
 }
 
@@ -112,6 +377,7 @@ fn types() -> impl Iterator<Item = Symbol> {
     check::TYPES.iter().map(|name| Symbol {
         name: name.to_string(),
         kind: SymbolKind::Type,
+        ty: None,
     })
 }
 
@@ -225,6 +491,7 @@ fn names(program: &Program, offset: usize, word: Span) -> Vec<Symbol> {
                 symbol: Symbol {
                     name: name.text.clone(),
                     kind,
+                    ty: None,
                 },
                 at: name.span,
                 from,

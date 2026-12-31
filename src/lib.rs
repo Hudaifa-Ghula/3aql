@@ -6,6 +6,7 @@
 pub mod ast;
 pub mod cgen;
 pub mod check;
+pub mod class_parts;
 pub mod diagnostics;
 pub mod driver;
 pub mod editor;

@@ -137,6 +137,36 @@ pub struct Accessor {
     pub body: Vec<Statement>,
 }
 
+impl Accessor {
+    /// True for `ناتج القيمة`, or `القيمة = ` and the new value: what happens
+    /// without an accessor.
+    pub fn is_default(&self) -> bool {
+        let is = |value: &Expr, name: &Name| matches!(&value.kind, ExprKind::Name(text) if *text == name.text);
+        match (&self.body[..], &self.parameter) {
+            (
+                [Statement {
+                    kind: StatementKind::Return(Some(value)),
+                    ..
+                }],
+                None,
+            ) => is(value, &self.stored),
+            (
+                [Statement {
+                    kind:
+                        StatementKind::Assign {
+                            target,
+                            operator: None,
+                            value,
+                        },
+                    ..
+                }],
+                Some(new),
+            ) => is(target, &self.stored) && is(value, new) && new.text != self.stored.text,
+            _ => false,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Type {
     pub name: Name,

@@ -37,7 +37,7 @@ pub fn is_built_in(name: &str) -> bool {
 pub struct Signature<'a> {
     pub(super) kind: Kind,
     /// The function or class, or the property of an accessor.
-    name: &'a ast::Name,
+    pub(super) name: &'a ast::Name,
     /// Where it is defined.
     at: Span,
     body: &'a [ast::Statement],
@@ -240,8 +240,12 @@ impl<'a> Checker<'a> {
             result: ResultType::Written(self.class_type(class)),
         });
         for (index, (property, ty)) in properties.iter().zip(&types).enumerate() {
+            // An accessor that only does what happens without it changes nothing,
+            // so writing it out is always safe. It is still checked.
             if let Some(accessor) = &property.getter {
-                self.classes[class].properties[index].getter = Some(self.signatures.len());
+                if !accessor.is_default() {
+                    self.classes[class].properties[index].getter = Some(self.signatures.len());
+                }
                 self.signatures.push(Signature {
                     kind: Kind::Getter(class),
                     name: &property.name,
@@ -252,7 +256,9 @@ impl<'a> Checker<'a> {
                 });
             }
             if let Some(accessor) = &property.setter {
-                self.classes[class].properties[index].setter = Some(self.signatures.len());
+                if !accessor.is_default() {
+                    self.classes[class].properties[index].setter = Some(self.signatures.len());
+                }
                 let mut parameters = vec![value(&accessor.stored, ty, true)];
                 parameters.extend(accessor.parameter.iter().map(|name| value(name, ty, false)));
                 self.signatures.push(Signature {

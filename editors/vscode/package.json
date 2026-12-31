@@ -2,7 +2,7 @@
   "name": "aql",
   "displayName": "عقل (3aql)",
   "description": "دعم لغة عقل: تلوين وإكمال وأخطاء بالعربية وتشغيل. Support for the 3aql language.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "MIT",
   "publisher": "aql",
   "private": true,
@@ -101,6 +101,16 @@
         "category": "AQL",
         "title": "Run / شغّل البرنامج",
         "icon": "$(play)"
+      },
+      {
+        "command": "aql.chooseMember",
+        "category": "AQL",
+        "title": "Choose Member / اختر خاصية"
+      },
+      {
+        "command": "aql.writeClassParts",
+        "category": "AQL",
+        "title": "Write Class Parts / اكتب أجزاء الصنف"
       }
     ],
     "menus": {
@@ -115,6 +125,26 @@
         {
           "command": "aql.run",
           "when": "editorLangId == aql"
+        },
+        {
+          "command": "aql.chooseMember",
+          "when": "editorLangId == aql"
+        },
+        {
+          "command": "aql.writeClassParts",
+          "when": "editorLangId == aql"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "aql.chooseMember",
+          "when": "editorLangId == aql && !editorReadonly",
+          "group": "1_modification@1"
+        },
+        {
+          "command": "aql.writeClassParts",
+          "when": "editorLangId == aql && !editorReadonly",
+          "group": "1_modification@2"
         }
       ]
     },

@@ -99,7 +99,9 @@ pub fn compile_c(folder: &Folder, source: &[u8], option: &str) -> PathBuf {
     let compiler = std::env::var("AQL_CC").unwrap_or_else(|_| "gcc".into());
     let output = Command::new(compiler)
         .args(["-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror"])
-        .args(["-Wno-unused-function", "-save-temps=cwd", option])
+        // Clang compiles the kept preprocessed file, and warns of its markers.
+        .args(["-Wno-unused-function", "-Wno-gnu-line-marker"])
+        .args(["-save-temps=cwd", option])
         .args(["-DAQL_COUNT_MEMORY", "-o", "p.exe", "p.c", "-lm"])
         // Set by hand for a compiler that has them; see README.md.
         .args(

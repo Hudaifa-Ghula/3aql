@@ -16,14 +16,14 @@ const MAX_VALUES: usize = 256;
 const MAX_DEPTH: usize = 64;
 
 pub struct Class<'a> {
-    name: &'a ast::Name,
+    pub(super) name: &'a ast::Name,
     pub(super) properties: Vec<Property<'a>>,
     /// True once it is in `Program::types`.
     pub(super) used: bool,
 }
 
 pub struct Property<'a> {
-    syntax: &'a ast::Property,
+    pub(super) syntax: &'a ast::Property,
     pub(super) ty: Type,
     /// Indexes of functions.
     pub(super) getter: Option<usize>,
@@ -310,9 +310,7 @@ impl<'a> Checker<'a> {
             self.report(error);
             return None;
         };
-        let inside = self.function.is_some_and(|function| {
-            matches!(self.signatures[function].kind, Kind::Getter(own) | Kind::Setter(own) if own == class)
-        });
+        let inside = self.is_inside(class);
         let property = properties[index].syntax;
         if property.private && !inside {
             let message = format!(
@@ -327,6 +325,13 @@ impl<'a> Checker<'a> {
             return None;
         }
         Some(Found { class, index })
+    }
+
+    /// True in the accessors of a class, where its private properties are used.
+    pub(super) fn is_inside(&self, class: usize) -> bool {
+        self.function.is_some_and(|function| {
+            matches!(self.signatures[function].kind, Kind::Getter(own) | Kind::Setter(own) if own == class)
+        })
     }
 
     /// Reads a property, through its `قراءة` when it has one.

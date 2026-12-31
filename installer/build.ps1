@@ -104,7 +104,7 @@ if (-not $ZipOnly) {
     if ($LASTEXITCODE -ne 0) { throw 'makensis failed' }
 }
 
-$sums = foreach ($file in Get-ChildItem "$out\aql-$version-*" -Include *.zip, *.exe) {
+$sums = foreach ($file in Get-ChildItem "$out\aql-$version-*", "$out\aql-toolchain-$kit-*" -Include *.zip, *.exe) {
     "$((Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower())  $($file.Name)"
 }
 [IO.File]::WriteAllText("$out\SHA256SUMS.txt", (($sums -join "`n") + "`n"))

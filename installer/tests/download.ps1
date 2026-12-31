@@ -31,12 +31,15 @@ $release = "$sandbox\release"
 New-Item -ItemType Directory -Force $release | Out-Null
 try {
     $env:AQL_SETUP_TEST = $sandbox
-    Copy-Item "$PSScriptRoot\..\out\SHA256SUMS.txt", "$PSScriptRoot\..\out\*.zip" $release
+    Copy-Item "$PSScriptRoot\..\out\SHA256SUMS.txt", "$PSScriptRoot\..\out\*-windows-x64.zip" $release
     Install-Aql -Folder $folder -From $release
     Check 'installed' (Test-Path "$folder\toolchain\bin\gcc.exe") $true
     Check 'PATH' (Get-Item $key).GetValue('Path') "$folder\bin"
     $state = [IO.File]::ReadAllText("$folder\setup-state.json")
     [IO.File]::WriteAllText("$folder\bin\old.txt", '')
+    # sha256sum on Windows writes " *" between the sum and the name.
+    $sums = [IO.File]::ReadAllText("$release\SHA256SUMS.txt")
+    [IO.File]::WriteAllText("$release\SHA256SUMS.txt", $sums.Replace('  ', ' *'))
     Install-Aql -Folder $folder -From $release
     Check 'updated' (Test-Path "$folder\bin\old.txt") $false
     Check 'still knows what to undo' (($state | ConvertFrom-Json).PSObject.Properties.Name | Sort-Object) `

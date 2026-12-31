@@ -30,7 +30,8 @@ $archives = foreach ($part in 'BINUTILS', 'GCC', 'GMP', 'MPC', 'MPFR', 'MINGW') 
     $address = [regex]::Match($docker, $pattern).Groups[1].Value.Replace('$' + $part + '_VERSION', $values["${part}_VERSION"])
     if ($address -notmatch '^https://[^$]+$') { throw "No address for $part in the Dockerfile" }
     $file = Join-Path $folder ($address -split '/')[-1]
-    if (-not (Test-Path $file)) { Write-Host $address; Invoke-WebRequest $address -OutFile $file -UseBasicParsing }
+    # SourceForge answers PowerShell's own name, which looks like a browser, with a web page.
+    if (-not (Test-Path $file)) { Write-Host $address; Invoke-WebRequest $address -OutFile $file -UseBasicParsing -UserAgent 'aql-source' }
     if ((Get-FileHash $file).Hash -ne $values["${part}_SHA256"]) { Remove-Item $file; throw "$address does not match its SHA-256" }
     $file
 }

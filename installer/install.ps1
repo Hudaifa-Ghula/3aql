@@ -50,9 +50,9 @@ function Install-Aql {
             else { Invoke-WebRequest "https://github.com/$Repository/releases/download/$tag/$name" -OutFile $target -UseBasicParsing }
         }
         & $get 'SHA256SUMS.txt' "$temporary\sums.txt"
-        $line = Get-Content "$temporary\sums.txt" | Where-Object { $_ -match '^([0-9a-f]{64})  (aql-[0-9.]+-windows-x64\.zip)$' } | Select-Object -First 1
+        $line = Get-Content "$temporary\sums.txt" | Where-Object { $_ -match '^([0-9a-f]{64}) [ *](aql-[0-9.]+-windows-x64\.zip)$' } | Select-Object -First 1
         if (-not $line) { throw 'The release has no zip for Windows.' }
-        $sum, $name = $line -split '  ', 2
+        $sum, $name = $line -split ' [ *]', 2
         Write-Host "Downloading $name"
         & $get $name "$temporary\aql.zip"
         if ((Get-FileHash "$temporary\aql.zip" -Algorithm SHA256).Hash -ne $sum) {

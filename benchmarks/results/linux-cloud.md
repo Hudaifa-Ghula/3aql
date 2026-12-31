@@ -23,6 +23,7 @@ Made by `benchmarks/report.py`. What the numbers mean, and what they don't: [ben
 | Measured runs of each program | 12 |
 | Runs before them that are not counted | 1 |
 | Note | shared cloud machine |
+| Measured again | `parse_always` and `assign`, the same day. In the full run other work on the machine disturbed them. They were repeated until the middle half of every language stayed within 10% |
 
 ## Whole program
 
@@ -42,9 +43,9 @@ From start to exit, median in ms. ± is the width of the middle half of the runs
 | Building Arabic texts (`texts`) | 6,000,000 | 669.8 ±3% | 438.9 ±2% | 853.9 ±3% | 1.3 | 1.53 |
 | Object with a checked property (`objects`) | 8,000,000 | 26.1 ±0% | 25.4 ±0% | 1516.9 ±1% | 58.0 | 1.03 |
 | Texts to numbers, once (`parse_once`) | 40,000 | 105.7 ±0% | 105.8 ±0% | 1533.7 ±1% | 14.5 | 1.00 |
-| Texts to numbers, every round (`parse_always`) | 20,000 | 205.9 ±17% | 219.4 ±12% | 1750.8 ±46% | 8.5 | 0.94 |
+| Texts to numbers, every round (`parse_always`) | 20,000 | 201.7 ±5% | 216.3 ±1% | 1436.3 ±4% | 7.1 | 0.93 |
 | Large list as a parameter (`parameter`) | 8,000,000 | 25.1 ±1% | 24.3 ±1% | 1395.6 ±3% | 55.5 | 1.04 |
-| Copy a list, only read it (`assign`) | 12,000,000 | 36.0 ±1% | 35.3 ±2% | 1664.1 ±27% | 46.2 | 1.02 |
+| Copy a list, only read it (`assign`) | 12,000,000 | 36.0 ±1% | 35.3 ±1% | 1549.9 ±3% | 43.1 | 1.02 |
 | Copy a list, change one element (`assign_one`) | 1,500,000 | 100.9 ±1% | 55.3 ±1% | 2243.4 ±5% | 22.2 | 1.82 |
 | Copy a list, change every element (`assign_many`) | 30,000 | 19.0 ±1% | 5.5 ±1% | 1235.0 ±1% | 65.0 | 3.44 |
 | Printing 800,000 lines (`output`) | 800,000 | 21.3 ±3% | 35.4 ±1% | 1208.8 ±1% | 56.7 | 0.60 |
@@ -66,9 +67,9 @@ After every change a 3aql program is built again. Building and running it once, 
 | Building Arabic texts | 817 | 854 | 3aql |
 | Object with a checked property | 177 | 1517 | 3aql |
 | Texts to numbers, once | 266 | 1534 | 3aql |
-| Texts to numbers, every round | 903 | 1751 | 3aql |
+| Texts to numbers, every round | 895 | 1436 | 3aql |
 | Large list as a parameter | 266 | 1396 | 3aql |
-| Copy a list, only read it | 206 | 1664 | 3aql |
+| Copy a list, only read it | 201 | 1550 | 3aql |
 | Copy a list, change one element | 270 | 2243 | 3aql |
 | Copy a list, change every element | 201 | 1235 | 3aql |
 | Printing 800,000 lines | 166 | 1209 | 3aql |
@@ -108,9 +109,9 @@ Insertion sort gets slower with the square of the length, and Python's `sort` do
 | Building Arabic texts | 438.9 ±2% | 436.1 ±4% | 1.53 | 1.54 |
 | Object with a checked property | 25.4 ±0% | 25.4 ±0% | 1.03 | 1.03 |
 | Texts to numbers, once | 105.8 ±0% | 105.9 ±1% | 1.00 | 1.00 |
-| Texts to numbers, every round | 219.4 ±12% | 223.8 ±40% | 0.94 | 0.92 |
+| Texts to numbers, every round | 216.3 ±1% | 214.5 ±3% | 0.93 | 0.94 |
 | Large list as a parameter | 24.3 ±1% | 24.2 ±1% | 1.04 | 1.04 |
-| Copy a list, only read it | 35.3 ±2% | 35.3 ±1% | 1.02 | 1.02 |
+| Copy a list, only read it | 35.3 ±1% | 35.2 ±1% | 1.02 | 1.02 |
 | Copy a list, change one element | 55.3 ±1% | 55.3 ±1% | 1.82 | 1.82 |
 | Copy a list, change every element | 5.5 ±1% | 5.5 ±1% | 3.44 | 3.46 |
 | Printing 800,000 lines | 35.4 ±1% | 35.6 ±1% | 0.60 | 0.60 |
@@ -134,9 +135,9 @@ The same programs, built by the older version and run in turns with the others.
 | Building Arabic texts | 677.3 ±3% | 669.8 ±3% | -1% |
 | Object with a checked property | can't build it | 26.1 ±0% | |
 | Texts to numbers, once | 105.9 ±0% | 105.7 ±0% | -0% |
-| Texts to numbers, every round | 202.6 ±22% | 205.9 ±17% | +2% |
+| Texts to numbers, every round | 199.9 ±1% | 201.7 ±5% | +1% |
 | Large list as a parameter | 25.2 ±2% | 25.1 ±1% | -0% |
-| Copy a list, only read it | 36.0 ±1% | 36.0 ±1% | -0% |
+| Copy a list, only read it | 35.9 ±1% | 36.0 ±1% | +0% |
 | Copy a list, change one element | 100.5 ±1% | 100.9 ±1% | +0% |
 | Copy a list, change every element | 19.1 ±0% | 19.0 ±1% | -0% |
 | Printing 800,000 lines | 23.9 ±2% | 21.3 ±3% | -11% |
@@ -160,9 +161,9 @@ The same, minus a run with n = 1. This leaves out starting, stopping and what is
 | Building Arabic texts | 668.9 | 438.0 | 842.9 | 1.3 | 1.53 |
 | Object with a checked property | 25.3 | 24.5 | 1505.9 | 59.6 | 1.03 |
 | Texts to numbers, once | 104.8 | 104.8 | 1522.3 | 14.5 | 1.00 |
-| Texts to numbers, every round | 205.0 | 218.5 | 1738.9 | 8.5 | 0.94 |
+| Texts to numbers, every round | 200.7 | 215.3 | 1424.7 | 7.1 | 0.93 |
 | Large list as a parameter | 24.3 | 23.4 | 1384.4 | 57.0 | 1.04 |
-| Copy a list, only read it | 35.1 | 34.4 | 1652.1 | 47.1 | 1.02 |
+| Copy a list, only read it | 35.1 | 34.4 | 1538.8 | 43.9 | 1.02 |
 | Copy a list, change one element | 100.0 | 54.4 | 2232.2 | 22.3 | 1.84 |
 | Copy a list, change every element | 18.1 | 4.7 | 1223.7 | 67.5 | 3.88 |
 | Printing 800,000 lines | 20.4 | 34.6 | 1197.9 | 58.6 | 0.59 |
@@ -185,9 +186,9 @@ Building is the median in ms from source to program; for 3aql it includes the C 
 | Building Arabic texts | 147 | 32 | 1.6 | 1.8 | 11.7 | 0 | 0 |
 | Object with a checked property | 150 | 31 | 1.5 | 1.8 | 11.8 | 0 | 0 |
 | Texts to numbers, once | 161 | 31 | 1.5 | 1.8 | 11.8 | 0 | 0 |
-| Texts to numbers, every round | 697 | 34 | 1.5 | 1.8 | 11.7 | 0 | 0 |
+| Texts to numbers, every round | 693 | 34 | 1.5 | 1.8 | 11.6 | 0 | 0 |
 | Large list as a parameter | 241 | 48 | 1.5 | 1.8 | 11.7 | 0 | 0 |
-| Copy a list, only read it | 170 | 33 | 1.5 | 1.8 | 11.7 | 0 | 0 |
+| Copy a list, only read it | 165 | 32 | 1.5 | 1.8 | 11.5 | 0 | 0 |
 | Copy a list, change one element | 169 | 34 | 1.5 | 1.8 | 11.7 | 1,500,000 | 1,500,000,000 |
 | Copy a list, change every element | 182 | 36 | 1.5 | 1.8 | 11.8 | 30,000 | 30,000,000 |
 | Printing 800,000 lines | 145 | 28 | 1.5 | 1.8 | 11.7 | 0 | 0 |

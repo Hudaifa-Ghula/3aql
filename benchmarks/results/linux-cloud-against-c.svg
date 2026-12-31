@@ -73,9 +73,9 @@
 <circle cx="435.3" cy="432.0" r="6" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"><title>Object with a checked property: 1.03 times the time of C</title></circle>
 <text x="447.3" y="436.5" fill="#191919" text-anchor="start" font-size="13" font-weight="400">1.03×</text>
 <text x="280.0" y="464.5" fill="#191919" text-anchor="end" font-size="13" font-weight="400">Copy a list, only read it</text>
-<line x1="432.5" y1="460.0" x2="434.2" y2="460.0" stroke="#8a8a8a" stroke-width="3"/>
-<circle cx="434.2" cy="460.0" r="6" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"><title>Copy a list, only read it: 1.02 times the time of C</title></circle>
-<text x="446.2" y="464.5" fill="#191919" text-anchor="start" font-size="13" font-weight="400">1.02×</text>
+<line x1="432.5" y1="460.0" x2="434.3" y2="460.0" stroke="#8a8a8a" stroke-width="3"/>
+<circle cx="434.3" cy="460.0" r="6" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"><title>Copy a list, only read it: 1.02 times the time of C</title></circle>
+<text x="446.3" y="464.5" fill="#191919" text-anchor="start" font-size="13" font-weight="400">1.02×</text>
 <text x="280.0" y="492.5" fill="#191919" text-anchor="end" font-size="13" font-weight="400">Table of 300,000 numbers</text>
 <line x1="432.5" y1="488.0" x2="433.9" y2="488.0" stroke="#8a8a8a" stroke-width="3"/>
 <circle cx="433.9" cy="488.0" r="6" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"><title>Table of 300,000 numbers: 1.01 times the time of C</title></circle>
@@ -89,9 +89,9 @@
 <circle cx="431.5" cy="544.0" r="6" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"><title>Greeting (start and stop): 0.99 times the time of C</title></circle>
 <text x="443.5" y="548.5" fill="#191919" text-anchor="start" font-size="13" font-weight="400">0.99×</text>
 <text x="280.0" y="576.5" fill="#191919" text-anchor="end" font-size="13" font-weight="400">Texts to numbers, every round</text>
-<line x1="432.5" y1="572.0" x2="426.4" y2="572.0" stroke="#257de0" stroke-width="3"/>
-<circle cx="426.4" cy="572.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Texts to numbers, every round: 0.94 times the time of C</title></circle>
-<text x="414.4" y="576.5" fill="#191919" text-anchor="end" font-size="13" font-weight="400">0.94×</text>
+<line x1="432.5" y1="572.0" x2="425.8" y2="572.0" stroke="#257de0" stroke-width="3"/>
+<circle cx="425.8" cy="572.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Texts to numbers, every round: 0.93 times the time of C</title></circle>
+<text x="413.8" y="576.5" fill="#191919" text-anchor="end" font-size="13" font-weight="400">0.93×</text>
 <text x="280.0" y="604.5" fill="#191919" text-anchor="end" font-size="13" font-weight="400">Printing 800,000 lines</text>
 <line x1="432.5" y1="600.0" x2="383.9" y2="600.0" stroke="#257de0" stroke-width="3"/>
 <circle cx="383.9" cy="600.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Printing 800,000 lines: 0.60 times the time of C</title></circle>

@@ -8,7 +8,7 @@
 
 Measured on a shared cloud machine with Linux, with aql 0.4.0, GCC 13.3 and CPython 3.13. Windows has not been measured with this version.
 
-- **Against Python:** in these 19 programs 3aql ran 1.3 to 73 times faster than the same steps in standard Python (CPython). With loops and arithmetic it was usually 12 to 73 times, with texts 1.3 to 8.
+- **Against Python:** in these 19 programs 3aql ran 1.3 to 73 times faster than the same steps in standard Python (CPython). With loops and arithmetic it was usually 12 to 73 times, with texts 1.3 to 7.
 - **Against C:** 3aql took about the same time in 8 programs, less in 2 and more in 9. In the 2 it is the library that differs: `printf` against the printing of 3aql, and `strtoll` against its reading of numbers.
 
 These are results of these programs, not of the languages. Yours can be different.

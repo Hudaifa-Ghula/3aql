@@ -232,7 +232,7 @@ def tables(stem, results, rows, ease):
         "date": "Date", "system": "System", "processor": "Processor", "processors": "Processors seen",
         "memory_mb": "Memory (MB)", "aql": "3aql", "before": "Older 3aql", "compiler": "C compiler, for 3aql and C",
         "flags": "Flags, for 3aql and C", "python": "Python", "rounds": "Measured runs of each program",
-        "warmups": "Runs before them that are not counted", "note": "Note",
+        "warmups": "Runs before them that are not counted", "note": "Note", "remeasured": "Measured again",
     }
     out += [f"| {name} | {used[key]} |" for key, name in names.items() if used.get(key) is not None]
     out += [

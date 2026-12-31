@@ -54,12 +54,11 @@
 قد تتغير اللغة، وقد تحتاج برامجك إلى تعديل بعد التحديث.
 
 - **يعمل:** المتغيرات والحساب والنصوص والشروط والتكرار والدوال والإدخال والقوائم والأصناف، ورسائل الخطأ بالعربية، وإضافة VS Code التي تعرض الملفات من اليمين إلى اليسار.
-- **الجديد في المصدر:** يقترح المحرر الكائن بعد اسم الخاصية، والخاصية بعد تحديد الكائن.
+- **الجديد في [الإصدار 0.4.0](https://github.com/Hudaifa-Ghula/3aql/releases/tag/v0.4.0):** الأصناف. ويقترح المحرر الكائن بعد اسم الخاصية، والخاصية بعد تحديد الكائن.
 - **السرعة:** في 19 برنامجًا صغيرًا على جهاز لينكس كان عقل أسرع من البرامج نفسها في بايثون (CPython) بين 1.3 و73 مرة. وكان مقاربًا للغة C في 8 منها، وأسرع في 2، وأبطأ في 9. [التفاصيل، ومنها أين يخسر عقل](benchmarks/README.md) (بالإنجليزية).
 - الإصدارات لويندوز (x86-64) فقط. المصدر يعمل على لينكس أيضًا، ولم يُجرّب على macOS. ومعالج التثبيت يضيف معه مترجم C الذي يحتاج إليه.
 - طول القائمة ثابت، ولا ترى الدوال المتغيرات التي خارجها.
 - نافذة Windows Terminal تعرض العربية بترتيب خاطئ. أما VS Code مع الإضافة فيعرضها بترتيبها الصحيح في نافذة الأوامر.
-- **المصدر هنا أحدث من [الإصدار 0.2.0](https://github.com/Hudaifa-Ghula/3aql/releases/tag/v0.2.0):** في ذلك الإصدار تعمل البرامج في لوحة اسمها «عقل»، ونافذة أوامر VS Code تعرض العربية بترتيب خاطئ. وقد لا تحدد الفأرة النص في ملف كان مفتوحًا عند تشغيل VS Code، فاضغط `Ctrl+B` مرتين. وليست فيه الأصناف. يأتي كل هذا في الإصدار القادم.
 
 </div>
 
@@ -88,8 +87,8 @@ The language can still change, and programs may need edits after an update.
 | Variables, numbers, texts, conditions, loops, functions, input, conversions, absent values, lists | Working |
 | Error messages in Arabic, and as JSON for other programs | Working |
 | VS Code extension: right-to-left editing, coloring, live errors, completion, running programs | Working, with the known problems below |
-| Classes with private and constant properties and accessors | New: only in the source, not in the download yet |
-| Choosing a property from the object, or the object from the property, in the editor | New: only in the source, not yet in a download. Tests pass on Linux and Windows |
+| Classes with private and constant properties and accessors | New in 0.4.0 |
+| Choosing a property from the object, or the object from the property, in the editor | New in 0.4.0 |
 | Speed | On Linux, 19 small programs ran 1.3 to 73 times faster than the same programs in standard Python (CPython). Against C: about the same in 8, faster in 2, slower in 9. [Details, and where 3aql loses](benchmarks/README.md). Not measured on Windows with this version |
 
 Known limits:
@@ -100,11 +99,9 @@ Known limits:
 - In the VS Code terminal, Arabic lines are shown right to left, but the mouse can only select whole lines correctly. The extension turns terminal GPU acceleration off by default in every project, which can slow down terminals with much output.
 - Windows Terminal lays Arabic out from left to right ([known issue](https://github.com/microsoft/terminal/issues/538)), so Arabic output looks wrong there. The text itself is correct.
 
-**The source here is newer than the download.** [Release 0.2.0](https://github.com/Hudaifa-Ghula/3aql/releases/tag/v0.2.0) has extension 0.2.2. There, programs run in a separate panel called عقل, the VS Code terminal shows Arabic in the wrong order, and the mouse cannot select text in a file that was already open when VS Code started (press `Ctrl+B` twice to fix it). The source has `aql` 0.4.0 and extension 0.5.0, which change all three and add classes. They will be in the next release.
-
 ### Install on Windows
 
-**The easy way:** download and run the file that ends in `-setup.exe` from the newest [release](https://github.com/Hudaifa-Ghula/3aql/releases) that has one. The wizard is in Arabic and English and needs no administrator rights. It installs `aql` and GCC, and sets up VS Code if you have it. The wizard is not signed, so Windows may warn about an unknown publisher.
+**The easy way:** download and run the file that ends in `-setup.exe` from the [latest release](https://github.com/Hudaifa-Ghula/3aql/releases/latest). The wizard is in Arabic and English and needs no administrator rights. It installs `aql` and GCC, and sets up VS Code if you have it. The wizard is not signed, so Windows may warn about an unknown publisher.
 
 **Without the wizard**, there is a zip and a one-line PowerShell command. The [installer guide](installer/README.md) explains both, what they change and how to uninstall.
 

@@ -38,7 +38,7 @@ powershell -ExecutionPolicy Bypass -File installer\tests\account.ps1 -Wizard
 
 `build.ps1` takes `aql.exe` and the newest extension from `dist` and GCC and the wizard maker (NSIS) from `.tools\w64devkit`. It downloads nothing. The tests work in a sandbox and check at the end that the real account is unchanged.
 
-GitHub does the same after every change on `main` (`.github/workflows/windows.yml`), with all tests of the compiler and the extension, on a new Windows machine. It publishes nothing: the finished files are under `aql-windows` in the run.
+GitHub does the same after every change on `main` (`.github/workflows/windows.yml`), with all tests of the compiler and the extension, on a new Windows machine. The finished files are under `aql-windows` in the run. Started by hand under Actions, with "draft" ticked, it also puts them on a draft release, which nobody sees until a person adds the notes and publishes it.
 
 Upload everything in `installer\out` to the release. `install.ps1` needs the zip and `SHA256SUMS.txt` under those names. It takes the newest release that has both, pre-releases included, so releases with only the extension don't affect it.
 

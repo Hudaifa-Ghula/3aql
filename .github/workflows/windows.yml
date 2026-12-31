@@ -1,9 +1,15 @@
 # Builds and tests the Windows downloads. Publishes nothing: the finished files
-# and their checksums stay with the run, and a person decides about a release.
+# and their checksums stay with the run. A run started by hand can also put
+# them on a draft release, and a person decides about publishing it.
 name: Windows downloads
 
 on:
   workflow_dispatch:
+    inputs:
+      draft:
+        description: Put the files on a draft release
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths-ignore: ['**.md']
@@ -165,6 +171,10 @@ jobs:
         if: ${{ !cancelled() && steps.installer.outcome == 'success' }}
         run: |
           Copy-Item installer\out\* dist
+          $notices = 'LICENSE', 'THIRD_PARTY.md', 'licenses\COPYING.MinGW-w64-runtime.txt', 'installer\licenses\GPL-3.0.txt',
+              'installer\licenses\GCC-RUNTIME-EXCEPTION.txt', "$(rustc --print sysroot)\share\doc\rust\COPYRIGHT-library.html",
+              "$(rustc --print sysroot)\share\doc\rust\licenses"
+          Compress-Archive -LiteralPath $notices dist\third-party-licences.zip
           Remove-Item dist\SHA256SUMS.txt
           $sums = Get-ChildItem dist -File | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" }
           [IO.File]::WriteAllText("$PWD\dist\SHA256SUMS.txt", ($sums -join "`n") + "`n")
@@ -176,3 +186,22 @@ jobs:
           name: aql-windows
           path: dist
           compression-level: 0
+
+  draft:
+    if: inputs.draft
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: aql-windows
+      - name: Put the tested files on a draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          version=$(ls aql-*-setup.exe | sed 's/^aql-//; s/-setup.exe$//')
+          gh release create "v$version" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "aql $version"

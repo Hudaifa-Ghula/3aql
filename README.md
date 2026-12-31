@@ -89,7 +89,7 @@ The language can still change, and programs may need edits after an update.
 | Error messages in Arabic, and as JSON for other programs | Working |
 | VS Code extension: right-to-left editing, coloring, live errors, completion, running programs | Working, with the known problems below |
 | Classes with private and constant properties and accessors | New: only in the source, not in the download yet |
-| Choosing a property from the object, or the object from the property, in the editor | New: only in the source, tested on Linux and not yet on Windows |
+| Choosing a property from the object, or the object from the property, in the editor | New: only in the source, not yet in a download. Tests pass on Linux and Windows |
 | Speed | On Linux, 19 small programs ran 1.3 to 73 times faster than the same programs in standard Python (CPython). Against C: about the same in 8, faster in 2, slower in 9. [Details, and where 3aql loses](benchmarks/README.md). Not measured on Windows with this version |
 
 Known limits:

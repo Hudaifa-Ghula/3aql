@@ -50,8 +50,8 @@
 - **لم يُبنَ بعد:** الكائنات، واكتشاف الأعضاء في المحرر. ولم نقس السرعة بعد.
 - جُرّب على ويندوز (x86-64) فقط، ومعالج التثبيت يضيف معه مترجم C الذي يحتاج إليه.
 - طول القائمة ثابت، ولا ترى الدوال المتغيرات التي خارجها.
-- نافذة Windows Terminal تعرض العربية بترتيب خاطئ. لوحة «عقل» في VS Code تعرضها بترتيبها الصحيح.
-- في الإضافة 0.2.2، قد لا يعمل تحديد النص بالفأرة في ملف كان مفتوحًا عند تشغيل VS Code. اضغط `Ctrl+B` مرتين ليعود.
+- نافذة Windows Terminal تعرض العربية بترتيب خاطئ. أما VS Code مع الإضافة فيعرضها بترتيبها الصحيح في نافذة الأوامر.
+- **المصدر هنا أحدث من [الإصدار 0.2.0](https://github.com/Hudaifa-Ghula/3aql/releases/tag/v0.2.0):** في ذلك الإصدار تعمل البرامج في لوحة اسمها «عقل»، ونافذة أوامر VS Code تعرض العربية بترتيب خاطئ. وقد لا تحدد الفأرة النص في ملف كان مفتوحًا عند تشغيل VS Code، فاضغط `Ctrl+B` مرتين. يأتي التغيير في الإصدار القادم.
 
 </div>
 
@@ -89,8 +89,10 @@ Known limits:
 - Only Windows (x86-64) has been tested. Linux and macOS have never been built or run.
 - Lists have a fixed length, and functions do not see variables declared outside them.
 - Right-to-left editing relies on a CSS rule, because VS Code has no official setting for it. A future VS Code version could break it.
-- In extension 0.2.2, the mouse cannot select text in a file that was already open when VS Code started. Hiding and showing the side bar with `Ctrl+B` fixes it until the next start.
+- In the VS Code terminal, Arabic lines are shown right to left, but the mouse can only select whole lines correctly. The extension turns terminal GPU acceleration off by default in every project, which can slow down terminals with much output.
 - Windows Terminal lays Arabic out from left to right ([known issue](https://github.com/microsoft/terminal/issues/538)), so Arabic output looks wrong there. The text itself is correct.
+
+**The source here is newer than the download.** [Release 0.2.0](https://github.com/Hudaifa-Ghula/3aql/releases/tag/v0.2.0) has extension 0.2.2. There, programs run in a separate panel called عقل, the VS Code terminal shows Arabic in the wrong order, and the mouse cannot select text in a file that was already open when VS Code started (press `Ctrl+B` twice to fix it). The source has `aql` 0.2.1 and extension 0.3.0, which change all three and will be in the next release.
 
 ### Install on Windows
 

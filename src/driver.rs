@@ -26,6 +26,8 @@ const EXE_FILE: &str = "program.exe";
 #[cfg(not(windows))]
 const EXE_FILE: &str = "program";
 
+const DIR_PREFIX: &str = "aql-build-";
+
 /// A private directory that is deleted when the value is dropped.
 pub struct BuildDir {
     path: PathBuf,
@@ -34,12 +36,35 @@ pub struct BuildDir {
 impl BuildDir {
     fn create() -> io::Result<Self> {
         let root = env::temp_dir();
+        remove_abandoned(&root);
         loop {
-            let path = root.join(format!("aql-build-{}", unique_suffix()));
+            let path = root.join(format!("{DIR_PREFIX}{}", unique_suffix()));
             match create_private_dir(&path) {
                 Ok(()) => return Ok(BuildDir { path }),
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
                 Err(error) => return Err(error),
+            }
+        }
+    }
+}
+
+/// Deletes what runs that were ended by force left behind. A program that is
+/// still running keeps its folder: Windows refuses to delete its file.
+fn remove_abandoned(root: &Path) {
+    const AGE: Duration = Duration::from_secs(60 * 60);
+    for entry in fs::read_dir(root).into_iter().flatten().flatten() {
+        let ours = entry.file_name().to_string_lossy().starts_with(DIR_PREFIX);
+        let old = entry
+            .metadata()
+            .ok()
+            .filter(fs::Metadata::is_dir)
+            .and_then(|folder| folder.modified().ok())
+            .and_then(|changed| changed.elapsed().ok())
+            .is_some_and(|age| age > AGE);
+        if ours && old {
+            let program = entry.path().join(EXE_FILE);
+            if !program.exists() || fs::remove_file(program).is_ok() {
+                let _ = fs::remove_dir_all(entry.path());
             }
         }
     }

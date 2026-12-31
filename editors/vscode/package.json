@@ -2,7 +2,7 @@
   "name": "aql",
   "displayName": "عقل (3aql)",
   "description": "دعم لغة عقل: تلوين وإكمال وأخطاء بالعربية وتشغيل. Support for the 3aql language.",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "license": "MIT",
   "publisher": "aql",
   "private": true,
@@ -73,19 +73,10 @@
           "default": true,
           "markdownDescription": "عرض ملفات `.aql` كلها من اليمين إلى اليسار. لا يغيّر هذا محتوى الملف."
         },
-        "aql.shell": {
-          "type": "string",
-          "enum": [
-            "powershell",
-            "cmd"
-          ],
-          "enumDescriptions": [
-            "Windows PowerShell",
-            "CMD"
-          ],
-          "default": "powershell",
-          "scope": "machine",
-          "markdownDescription": "البرنامج الذي ينفذ الأوامر في لوحة «أوامر»."
+        "aql.terminalRightToLeft": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "عرض الأسطر العربية من اليمين إلى اليسار في نافذة أوامر VS Code أيضًا. يحتاج إلى أن يبقى `#terminal.integrated.gpuAcceleration#` على `off`."
         }
       }
     },
@@ -98,7 +89,9 @@
         "editor.disableMonospaceOptimizations": true,
         "editor.minimap.enabled": false,
         "editor.stickyScroll.enabled": false,
-        "editor.guides.indentation": false
+        "editor.guides.indentation": false,
+        "editor.acceptSuggestionOnEnter": "smart",
+        "editor.unicodeHighlight.ambiguousCharacters": false
       },
       "terminal.integrated.gpuAcceleration": "off"
     },
@@ -108,11 +101,6 @@
         "category": "AQL",
         "title": "Run / شغّل البرنامج",
         "icon": "$(play)"
-      },
-      {
-        "command": "aql.runInTerminal",
-        "category": "AQL",
-        "title": "Run in Terminal / شغّل في نافذة الأوامر"
       }
     ],
     "menus": {
@@ -126,10 +114,6 @@
       "commandPalette": [
         {
           "command": "aql.run",
-          "when": "editorLangId == aql"
-        },
-        {
-          "command": "aql.runInTerminal",
           "when": "editorLangId == aql"
         }
       ]
@@ -188,34 +172,7 @@
         "mac": "alt+shift+right",
         "when": "editorTextFocus && editorLangId == aql && config.aql.rightToLeft"
       }
-    ],
-    "viewsContainers": {
-      "panel": [
-        {
-          "id": "aql",
-          "title": "عقل",
-          "icon": "$(play)"
-        }
-      ]
-    },
-    "views": {
-      "aql": [
-        {
-          "id": "aql.output",
-          "name": "ناتج البرنامج",
-          "type": "webview",
-          "icon": "$(play)"
-        },
-        {
-          "id": "aql.commands",
-          "name": "أوامر",
-          "type": "webview",
-          "icon": "$(terminal)",
-          "when": "isWindows && isWorkspaceTrusted",
-          "visibility": "collapsed"
-        }
-      ]
-    }
+    ]
   },
   "scripts": {
     "build": "tsc -p .",

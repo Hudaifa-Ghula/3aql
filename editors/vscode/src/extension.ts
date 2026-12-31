@@ -2,41 +2,32 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { LanguageClient } from "vscode-languageclient/node";
 
-import { rightToLeft } from "./direction";
+import { rightToLeft, terminalRightToLeft } from "./direction";
 import { indentBlocks } from "./indentation";
-import { OutputView } from "./output";
-import { shell } from "./shell";
 import { environment, findAql, findCompiler, type Problem, type Settings } from "./tools";
 
 let client: LanguageClient | undefined;
 /** Starts and stops wait for each other. */
 let queue: Promise<void> = Promise.resolve();
+/** Runs wait for each other too, so quick presses never leave two programs. */
+let runs: Promise<void> = Promise.resolve();
 let running: vscode.TaskExecution | undefined;
 /** The copy of `aql` in the package comes before the folders of PATH. */
 let search = "";
-const output = new OutputView({ view: "aql.output", direction: "rtl", stop: "إيقاف" });
-const commands = new OutputView(
-  { view: "aql.commands", direction: "auto", stop: "ابدأ من جديد" },
-  () => void commands.run(shell(settings(), search)),
-);
 
-export async function activate(context: vscode.ExtensionContext): Promise<Record<string, OutputView>> {
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
   search = [context.asAbsolutePath("bin"), process.env.PATH ?? ""].join(path.delimiter);
   context.subscriptions.push(
     rightToLeft(),
+    terminalRightToLeft(),
     indentBlocks(),
-    output,
-    commands,
-    vscode.window.registerWebviewViewProvider("aql.output", output),
-    vscode.window.registerWebviewViewProvider("aql.commands", commands),
-    vscode.commands.registerCommand("aql.run", () => run(runInPanel)),
-    vscode.commands.registerCommand("aql.runInTerminal", () => run(runInTerminal)),
+    vscode.commands.registerCommand("aql.run", run),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("aql.path")) {
         void restart();
       }
-      if (event.affectsConfiguration("aql.shell")) {
-        void commands.stop();
+      if (event.affectsConfiguration("aql")) {
+        prepareTerminals(context.environmentVariableCollection);
       }
     }),
     vscode.tasks.onDidEndTask((event) => {
@@ -45,8 +36,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       }
     }),
   );
+  prepareTerminals(context.environmentVariableCollection);
   await restart();
-  return { output, commands };
+}
+
+/** Lets `aql` be typed in every new terminal, without further steps. */
+function prepareTerminals(variables: vscode.EnvironmentVariableCollection): void {
+  const chosen = settings();
+  const aql = findAql(chosen, search);
+  variables.persistent = false;
+  variables.clear();
+  if (typeof aql === "string") {
+    variables.prepend("PATH", path.dirname(aql) + path.delimiter);
+  }
+  for (const [name, value] of Object.entries(environment(chosen))) {
+    variables.replace(name, value);
+  }
 }
 
 export async function deactivate(): Promise<void> {
@@ -97,10 +102,8 @@ async function start(): Promise<void> {
   }
 }
 
-type Runner = (aql: string, file: vscode.Uri, chosen: Settings) => Promise<void>;
-
 /** Saves the file and runs it. */
-async function run(start: Runner): Promise<void> {
+async function run(): Promise<void> {
   if (!vscode.workspace.isTrusted) {
     void vscode.window.showErrorMessage("لا تعمل البرامج قبل الوثوق بهذا المجلد.");
     return;
@@ -131,20 +134,26 @@ async function run(start: Runner): Promise<void> {
     }
     return;
   }
-  await start(aql, file, chosen);
-}
-
-function runInPanel(aql: string, file: vscode.Uri, chosen: Settings): Promise<void> {
-  return output.run({
-    command: aql,
-    args: ["run", file.fsPath],
-    folder: path.dirname(file.fsPath),
-    env: { ...environment(chosen), AQL_LIVE_OUTPUT: "1" },
-  });
+  const started = runs.then(() => runInTerminal(aql, file, chosen));
+  runs = started.catch(() => undefined);
+  await started;
 }
 
 async function runInTerminal(aql: string, file: vscode.Uri, chosen: Settings): Promise<void> {
-  running?.terminate();
+  // A short program may have ended before its start was reported.
+  if (running !== undefined && vscode.tasks.taskExecutions.includes(running)) {
+    const old = running;
+    const ended = new Promise<void>((resolve) => {
+      const listener = vscode.tasks.onDidEndTask(({ execution }) => {
+        if (execution === old) {
+          listener.dispose();
+          resolve();
+        }
+      });
+    });
+    old.terminate();
+    await ended;
+  }
   const task = new vscode.Task(
     { type: "aql" },
     vscode.workspace.getWorkspaceFolder(file) ?? vscode.TaskScope.Workspace,

@@ -34,12 +34,31 @@ const RULE = `none;
  *  the screen, never written to the file. */
 const MARK = { contentText: "\u200b" };
 
+/** The terminal draws every letter in a box of its own from left to right. As
+ *  ordinary text, each row follows its first letter: Arabic starts at the right,
+ *  prompts and paths at the left. Selecting still counts columns from the left. */
+const TERMINAL_RULE = `none;
+  .xterm-rows:not(&) {
+    > div { unicode-bidi: plaintext; text-align: start; }
+    span { display: inline !important; letter-spacing: 0 !important; }
+  }`;
+
 export function rightToLeft(): vscode.Disposable {
+  return whileEnabled("rightToLeft", show);
+}
+
+export function terminalRightToLeft(): vscode.Disposable {
+  return whileEnabled("terminalRightToLeft", () =>
+    vscode.window.createTextEditorDecorationType({ textDecoration: TERMINAL_RULE }),
+  );
+}
+
+function whileEnabled(setting: string, start: () => vscode.Disposable): vscode.Disposable {
   let shown: vscode.Disposable | undefined;
   const update = () => {
-    const wanted = vscode.workspace.getConfiguration("aql").get("rightToLeft", true);
+    const wanted = vscode.workspace.getConfiguration("aql").get(setting, true);
     if (wanted && shown === undefined) {
-      shown = show();
+      shown = start();
     } else if (!wanted) {
       shown?.dispose();
       shown = undefined;
@@ -48,7 +67,7 @@ export function rightToLeft(): vscode.Disposable {
   update();
   return vscode.Disposable.from(
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("aql.rightToLeft")) {
+      if (event.affectsConfiguration(`aql.${setting}`)) {
         update();
       }
     }),
@@ -63,6 +82,10 @@ function show(): vscode.Disposable {
   const mark = (editor: vscode.TextEditor) => {
     if (editor.document.languageId === "aql") {
       const lines = linesWithoutText(editor.document);
+      // VS Code remembers how wide a line was drawn. A file can be on the screen
+      // before this extension starts, and decorating its text draws it again.
+      const end = editor.document.lineAt(editor.document.lineCount - 1).range.end;
+      editor.setDecorations(layout, [new vscode.Range(new vscode.Position(0, 0), end)]);
       editor.setDecorations(empty, lines.filter((range) => range.isEmpty));
       editor.setDecorations(blank, lines.filter((range) => !range.isEmpty));
     }

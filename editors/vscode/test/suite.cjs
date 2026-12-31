@@ -119,6 +119,14 @@ const tests = {
     }
   },
 
+  async "starts a new line after a finished word"() {
+    const { document } = await open("سطر.aql", "انهاء اذا\n");
+    const editor = vscode.workspace.getConfiguration("editor", document);
+    assert.equal(editor.get("acceptSuggestionOnEnter"), "smart");
+    assert.equal(editor.get("unicodeHighlight.ambiguousCharacters"), false);
+    assert.notEqual(editor.get("unicodeHighlight.invisibleCharacters"), false);
+  },
+
   async "offers safe edits"() {
     const { document } = await open("إصلاح.aql", "أذا صحيح\nانهاء اذا\n");
     const errors = await diagnostics(document);
@@ -216,7 +224,10 @@ const tests = {
       await layout("aql", "left", right);
       await values.update("rightToLeft", undefined, vscode.ConfigurationTarget.Global);
       await layout("aql", "right", right);
-      assert.equal((await measure("aql")).missed, 0, "letters the mouse cannot reach");
+      const { missed, drawnAgain } = await measure("aql");
+      assert.equal(missed, 0, "letters the mouse cannot reach");
+      // These lines were on the screen before the rule came back.
+      assert.ok(drawnAgain, "VS Code still remembers the old width of the lines");
       // The cursor is drawn where the text is, also on an empty line.
       for (const [line, column, from] of CURSORS) {
         editor.selection = new vscode.Selection(line, column, line, column);
@@ -245,86 +256,79 @@ const tests = {
 
   async "runs programs that ask for input"() {
     const { document } = await open("إدخال.aql", 'متغير الاسم = ادخل("ما اسمك؟ ")\nاطبع("أهلا {الاسم}!")\n');
-    const { output } = extensionExports();
-    // Typed before the question, it would also be shown before it.
-    const asked = until(() => shown(output).endsWith("ما اسمك؟ ")).then(() => output.input("سلمى"));
-    assert.equal(await runFile(document), 0);
-    await asked;
-    assert.equal(lastText, "ما اسمك؟ سلمى\nأهلا سلمى!\n");
+    const ended = runFile(document);
+    await onScreen("ما اسمك؟");
+    programTerminal().sendText("سلمى");
+    assert.equal(await ended, 0);
+    await onScreen("أهلا سلمى!");
   },
 
   async "shows an error after the output before it"() {
-    const { document } = await open(
-      "ترتيب.aql",
-      "متغير صفر = 0\nكرر س من 1 الى 200\n    اطبع(س)\nانهاء كرر\nاطبع(1 / صفر)\n",
-    );
+    const { document } = await open("ترتيب.aql", 'متغير صفر = 0\nاطبع("قبل الخطأ")\nاطبع(1 / صفر)\n');
     assert.equal(await runFile(document), 1);
-    const lines = lastText.trim().split("\n");
-    assert.deepEqual(lines.slice(0, 200), Array.from({ length: 200 }, (_, index) => `${index + 1}`));
-    assert.match(lines.slice(200).join("\n"), /R\d{4}/);
-  },
-
-  async "shows output while the program still works"() {
-    const { document } = await open("طويل.aql", 'اطبع("بدأ")\nطالما صحيح\nانهاء طالما\n');
-    const { output } = extensionExports();
-    const stopped = until(() => shown(output).includes("بدأ")).then(() => output.stop());
-    assert.equal(await runFile(document), undefined);
-    await stopped;
-  },
-
-  async "stops an endless program and its output"() {
-    const { document } = await open("بلا نهاية.aql", "طالما صحيح\n    اطبع(1)\nانهاء طالما\n");
-    const { output } = extensionExports();
-    const stopped = until(() => shown(output).length > 1000).then(() => output.stop());
-    assert.equal(await runFile(document), undefined);
-    await stopped;
-    assert.ok(lastText.length > 1000 && lastText.length < 3_000_000, `${lastText.length}`);
-    // It is a program of its own, started by `aql`.
-    if (process.platform === "win32") {
-      const list = execFileSync("tasklist", ["/fo", "csv", "/nh"]).toString("latin1");
-      assert.doesNotMatch(list, /"program\.exe"/);
-    }
-  },
-
-  async "runs PowerShell and CMD in a panel"() {
-    if (process.platform !== "win32") {
-      return;
-    }
-    const { document } = await open("سؤال.aql", 'متغير الاسم = ادخل("ما اسمك؟ ")\nاطبع("أهلا {الاسم}!")\n');
-    const { commands } = extensionExports();
-    const values = vscode.workspace.getConfiguration("aql");
-    for (const [name, prompt] of [["powershell", "> "], ["cmd", ">"]]) {
-      await values.update("shell", name, vscode.ConfigurationTarget.Global);
-      await vscode.commands.executeCommand("aql.commands.focus");
-      const ready = () => until(() => shown(commands).endsWith(prompt));
-      await until(() => shown(commands).includes("PS ") === (name === "powershell"));
-      await ready();
-      commands.input("echo مرحبا 🧪");
-      await until(() => /مرحبا 🧪[^]*\n"?مرحبا/.test(shown(commands)));
-      await ready();
-      commands.input("cd ..");
-      await until(() => !shown(commands).endsWith(`${path.basename(folder)}${prompt}`));
-      await ready();
-      commands.input(`aql run "${document.fileName}"`);
-      await until(() => shown(commands).endsWith("ما اسمك؟ "));
-      commands.input("سلمى");
-      await until(() => shown(commands).includes("ما اسمك؟ سلمى\nأهلا سلمى!"));
-      await ready();
-    }
-    await values.update("shell", undefined, vscode.ConfigurationTarget.Global);
-  },
-
-  async "runs in the terminal when asked"() {
-    const { document } = await open("نافذة.aql", "اطبع(1)\n");
-    await vscode.window.showTextDocument(document);
-    const ended = new Promise((resolve) => {
-      const listener = vscode.tasks.onDidEndTaskProcess((event) => {
-        listener.dispose();
-        resolve(event.exitCode);
-      });
+    await until(async () => {
+      const rows = Object.keys(await inWorkbench(terminalRows));
+      const before = rows.findIndex((row) => row.includes("قبل الخطأ"));
+      return before >= 0 && rows.findIndex((row) => row.includes("R1002")) > before;
     });
-    await vscode.commands.executeCommand("aql.runInTerminal");
-    assert.equal(await ended, 0);
+  },
+
+  async "keeps one program when run is pressed quickly"() {
+    const { document } = await open("سريع.aql", 'اطبع("بدأ")\nطالما صحيح\nانهاء طالما\n');
+    const press = () => vscode.commands.executeCommand("aql.run");
+    await vscode.window.showTextDocument(document);
+    await Promise.all([press(), press(), press()]);
+    await onScreen("بدأ");
+    // One `aql` and one program.
+    await until(() => runsOf("سريع.aql").length === 2);
+    const ids = runsOf("سريع.aql");
+    interrupt();
+    await until(() => !ids.some(isAlive));
+    assert.deepEqual(runsOf("سريع.aql"), []);
+  },
+
+  async "stops an endless program with Ctrl+C"() {
+    for (const [name, text] of [
+      ["صامت.aql", 'اطبع("بدأ")\nطالما صحيح\nانهاء طالما\n'],
+      ["بلا نهاية.aql", 'طالما صحيح\n    اطبع("بدأ")\nانهاء طالما\n'],
+    ]) {
+      const { document } = await open(name, text);
+      const ended = runFile(document);
+      await until(() => runsOf(name).length === 2);
+      await onScreen("بدأ");
+      const ids = runsOf(name);
+      interrupt();
+      assert.notEqual(await ended, 0);
+      await until(() => !ids.some(isAlive));
+    }
+  },
+
+  async "finds aql in an ordinary terminal"() {
+    const terminal = vscode.window.createTerminal({ name: "عادية" });
+    terminal.show();
+    try {
+      terminal.sendText("aql --version");
+      await until(async () => Object.keys(await inWorkbench(terminalRows)).some((row) => /^aql \d/.test(row)));
+    } finally {
+      terminal.dispose();
+    }
+  },
+
+  async "shows Arabic from right to left in the terminal"() {
+    const { document } = await open("نافذة.aql", 'اطبع("ما اسمك يا سلمى")\nاطبع("path C:/x")\n');
+    assert.equal(await runFile(document), 0);
+    const values = vscode.workspace.getConfiguration("aql");
+    const rows = (arabic) =>
+      until(async () => {
+        const seen = await inWorkbench(terminalRows);
+        return seen["ما اسمك يا سلمى"] === arabic && seen["path C:/x"] === "left";
+      });
+    await rows("right");
+    // Without the rule, or if VS Code ignores it one day, it is as before.
+    await values.update("terminalRightToLeft", false, vscode.ConfigurationTarget.Global);
+    await rows("broken");
+    await values.update("terminalRightToLeft", undefined, vscode.ConfigurationTarget.Global);
+    await rows("right");
   },
 
   async "restarts the server when its path changes"() {
@@ -363,12 +367,17 @@ async function diagnostics(document, count) {
   assert.fail(`expected ${count} errors: ${found.map((error) => error.message).join("; ")}`);
 }
 
-const extensionExports = () => vscode.extensions.getExtension("aql.aql").exports;
-let lastText = "";
+/** The terminal of the program, which the run button brings to the front. */
+const programTerminal = () => vscode.window.activeTerminal;
 
-/** What a panel shows, without line ends of Windows. */
-const shown = (panel) =>
-  [...panel.pieces, ...panel.waiting].map(([, text]) => text).join("").replaceAll("\r\n", "\n");
+/** What Ctrl+C sends. */
+function interrupt() {
+  programTerminal().sendText("\u0003", false);
+}
+
+/** Waits until a row of the terminal contains this text. */
+const onScreen = (text) =>
+  until(async () => Object.keys(await inWorkbench(terminalRows)).some((row) => row.includes(text)));
 
 /** Line, column, and characters between the cursor and the right edge. Latin
  *  letters inside a line still go from left to right. */
@@ -416,7 +425,12 @@ async function layout(language, side, wanted) {
 
 /** Distances in pixels, read from the page that VS Code draws, or nothing
  *  when the editor is not drawn yet. */
-async function measure(language) {
+function measure(language) {
+  return inWorkbench(inPage, language);
+}
+
+/** Runs a function in the page that VS Code draws. It only reads. */
+async function inWorkbench(read, ...values) {
   const pages = await (await fetch(`http://127.0.0.1:${process.env.AQL_TEST_PORT}/json`)).json();
   const page = pages.find((page) => page.type === "page" && page.url.includes("workbench"));
   const socket = new WebSocket(page.webSocketDebuggerUrl);
@@ -427,13 +441,72 @@ async function measure(language) {
   const answer = new Promise((resolve) => {
     socket.onmessage = ({ data }) => resolve(JSON.parse(data));
   });
-  const expression = `(${inPage})(${JSON.stringify(language)})`;
+  const expression = `(${read})(...${JSON.stringify(values)})`;
   const params = { expression, returnByValue: true };
   socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params }));
   const { result } = await answer;
   socket.close();
   assert.equal(result.exceptionDetails, undefined, JSON.stringify(result));
   return result.result.value ?? undefined;
+}
+
+/** Where the text of each row of the terminal is. Runs in the page. */
+function terminalRows() {
+  const found = {};
+  for (const row of document.querySelectorAll(".xterm-rows > div")) {
+    const letters = [];
+    const texts = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      for (let index = 0; index < node.length; index += 1) {
+        if (!/\s/.test(node.data[index])) {
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          letters.push(range.getBoundingClientRect());
+        }
+      }
+    }
+    if (letters.length > 0) {
+      const { left, right } = row.getBoundingClientRect();
+      const inOrder = (sign) =>
+        letters.every((box, index) => index === 0 || sign * (box.left - letters[index - 1].left) > -1);
+      const place =
+        inOrder(-1) && right - letters[0].right < 20
+          ? "right"
+          : inOrder(1) && letters[0].left - left < 20
+            ? "left"
+            : "broken";
+      found[row.textContent.replace(/\u00a0/g, " ").trim()] = place;
+    }
+  }
+  return found;
+}
+
+/** Process numbers of each `aql` that runs this file now, and of the program
+ *  that it started. Programs of other windows are not counted. */
+function runsOf(name) {
+  if (process.platform !== "win32") {
+    const list = (...rest) =>
+      spawnSync("pgrep", rest).stdout.toString().trim().split("\n").filter(Boolean);
+    const runs = list("-f", `aql run .*${name}`);
+    return [...runs, ...runs.flatMap((id) => list("-P", id))].map(Number);
+  }
+  const query =
+    "$all = Get-CimInstance Win32_Process; " +
+    `$runs = @($all | Where-Object { $_.Name -eq 'aql.exe' -and $_.CommandLine -like '* run *${name}*' }); ` +
+    "@($runs; $all | Where-Object { $_.Name -eq 'program.exe' -and $runs.ProcessId -contains $_.ParentProcessId })" +
+    ".ProcessId -join ' '";
+  const found = execFileSync("powershell.exe", ["-NoProfile", "-Command", query]).toString();
+  return found.trim().split(" ").filter(Boolean).map(Number);
+}
+
+function isAlive(id) {
+  try {
+    process.kill(id, 0);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Runs in the page of VS Code, so it can use nothing from this file. */
@@ -489,6 +562,9 @@ function inPage(language) {
     right: boxes.map((line) => area.right - padding - Math.max(...line.map((box) => box.right))),
     cursor: area.right - padding - cursor.left,
     missed,
+    drawnAgain: lines.every(
+      (line, index) => boxes[index].length === 0 || line.querySelector("[class*=ced-]") !== null,
+    ),
   };
 }
 
@@ -499,8 +575,9 @@ async function until(condition) {
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  const { output, commands } = extensionExports();
-  assert.fail(`not reached: ${condition}\n${shown(output)}\n---\n${shown(commands)}`);
+  const rows = Object.keys(await inWorkbench(terminalRows));
+  const terminals = vscode.window.terminals.map(({ name }) => name).join(", ");
+  assert.fail(`not reached: ${condition}\nterminals: ${terminals}\n${rows.join("\n")}`);
 }
 
 /** Runs the open file as the button does and returns the exit status. */
@@ -508,11 +585,10 @@ async function runFile(document) {
   await vscode.window.showTextDocument(document);
   const ended = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("the program did not end")), 30_000);
-    const listener = extensionExports().output.onDidEnd(({ status, text }) => {
+    const listener = vscode.tasks.onDidEndTaskProcess(({ exitCode }) => {
       clearTimeout(timer);
       listener.dispose();
-      lastText = text;
-      resolve(status);
+      resolve(exitCode);
     });
   });
   await vscode.commands.executeCommand("aql.run");
@@ -526,7 +602,7 @@ exports.run = async () => {
   console.log(`Extension from ${installed.extensionPath}`);
   await installed.activate();
   let failed = 0;
-  const chosen = Object.entries(tests).filter(([name]) => !only || name.includes(only));
+  const chosen = Object.entries(tests).filter(([name]) => !only || only.split("|").some((part) => name.includes(part)));
   for (const [name, test] of chosen) {
     try {
       await test();

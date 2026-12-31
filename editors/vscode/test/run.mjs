@@ -109,6 +109,11 @@ const { status } = spawnSync(
     "--skip-welcome",
     "--skip-release-notes",
     "--disable-gpu",
+    // Otherwise nothing is drawn, and nothing can be measured, while another
+    // window covers this one.
+    "--disable-features=CalculateNativeWinOcclusion",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
     // Lets the suite measure what is on screen. Only this computer can connect.
     `--remote-debugging-port=${port}`,
   ],

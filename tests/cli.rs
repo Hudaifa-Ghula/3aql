@@ -533,7 +533,40 @@ fn an_interrupted_build_cleans_up() {
     assert_eq!(temporary.entries(), 0);
 }
 
-/// The panel of the extension asks for this.
+/// A run that is ended by force cannot delete its build folder.
+#[test]
+fn old_build_folders_are_removed() {
+    let temporary = Folder::new();
+    let folder = |name: &str, hours: u64| {
+        let path = temporary.0.join(name);
+        std::fs::create_dir(&path).unwrap();
+        std::fs::write(path.join("program.c"), "").unwrap();
+        let mut options = std::fs::OpenOptions::new();
+        #[cfg(windows)]
+        // Windows opens a folder only with FILE_FLAG_BACKUP_SEMANTICS.
+        std::os::windows::fs::OpenOptionsExt::custom_flags(&mut options, 0x0200_0000).write(true);
+        #[cfg(not(windows))]
+        options.read(true);
+        let changed = std::time::SystemTime::now() - std::time::Duration::from_secs(hours * 3600);
+        options.open(&path).unwrap().set_modified(changed).unwrap();
+        path
+    };
+    let old = folder("aql-build-1-2-3", 2);
+    let recent = folder("aql-build-4-5-6", 0);
+    let other = folder("somebody-else", 2);
+    let sources = Folder::new();
+    let output = aql_on("run", &sources.file("main.aql", "اطبع(1)"))
+        .env("TMP", &temporary.0)
+        .env("TEMP", &temporary.0)
+        .env("TMPDIR", &temporary.0)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(!old.exists());
+    assert!(recent.exists() && other.exists());
+}
+
+/// For a program that passes the output on to a person.
 #[test]
 fn live_output_is_shown_while_the_program_works() {
     use std::io::Read;

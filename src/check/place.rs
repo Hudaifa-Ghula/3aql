@@ -5,6 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::classes::Property;
 use super::functions::Kind;
 use super::{names, Checker, Declared, Role};
 use crate::ast;
@@ -147,8 +148,9 @@ impl<'a> Place<'a> {
 
     /// The variables that can end a path, nearest first: every property on
     /// `path`, which is as written, exists in them and can be used here.
-    /// `indexes` is the number of indexes after the variable.
-    pub fn owners(&self, path: &[Step], indexes: usize) -> Vec<Found> {
+    /// `indexes` is the number of indexes after the variable. When the path is
+    /// `assigned` to, only what can change is given.
+    pub fn owners(&self, path: &[Step], indexes: usize, assigned: bool) -> Vec<Found> {
         let mut seen = HashSet::new();
         let mut owners = Vec::new();
         for scope in self.checker.scopes.iter().rev() {
@@ -159,11 +161,11 @@ impl<'a> Place<'a> {
                 if !seen.insert(*name) {
                     continue;
                 }
-                let mut ty = element(&self.known_type(declared.variable), indexes);
-                for step in path.iter().rev() {
-                    ty = ty.and_then(|ty| element(self.accessible(&ty, &step.name)?, step.indexes));
+                if assigned && declared.role != Role::Variable {
+                    continue;
                 }
-                if ty.is_some() {
+                let ty = self.known_type(declared.variable);
+                if self.leads(&ty, indexes, path, assigned) {
                     owners.push(self.variable(name, *declared));
                 }
             }
@@ -171,25 +173,80 @@ impl<'a> Place<'a> {
         owners
     }
 
+    /// The properties of `owner` that can stand between it and `path`.
+    pub fn between(
+        &mut self,
+        path: &[Step],
+        indexes: usize,
+        owner: &ast::Expr,
+        assigned: bool,
+    ) -> Vec<Found> {
+        let Ok(ty) = self.type_of(owner) else {
+            return Vec::new();
+        };
+        let found = self.properties(&ty).into_iter().filter(|found| {
+            let mut whole = path.to_vec();
+            whole.push(Step {
+                name: found.name.clone(),
+                indexes,
+            });
+            self.leads(&ty, 0, &whole, assigned)
+        });
+        found.collect()
+    }
+
+    /// True if every property on a path before a value of type `ty` exists and
+    /// can be used, or changed, here.
+    fn leads(&self, ty: &Type, indexes: usize, path: &[Step], assigned: bool) -> bool {
+        let Some(mut ty) = element(ty, indexes) else {
+            return false;
+        };
+        for (left, step) in path.iter().enumerate().rev() {
+            let Some(property) = self.accessible(&ty, &step.name) else {
+                return false;
+            };
+            let last = left == 0 && step.indexes == 0;
+            if assigned && !property.can_change(last) {
+                return false;
+            }
+            match element(&property.ty, step.indexes) {
+                Some(next) => ty = next,
+                None => return false,
+            }
+        }
+        true
+    }
+
     /// The properties of the object that a value gives here, or the reason why
     /// there are none.
     pub fn members(&mut self, value: &ast::Expr) -> Result<Vec<Found>, String> {
-        let ty = match self.type_of(value) {
-            Ok(Type::Class(class, _)) => class,
+        match self.type_of(value) {
+            Ok(ty @ Type::Class(..)) => {
+                let found = self.properties(&ty);
+                if found.is_empty() {
+                    return Err("كل خصائص هذا الكائن خاصة بصنفه، فلا تُستعمل هنا.".into());
+                }
+                Ok(found)
+            }
             Ok(Type::Nullable(inner)) if matches!(*inner, Type::Class(..)) => {
-                return Err("قد يكون هذا الكائن غائبًا. افحصه أولًا، مثل: اذا س != لاشيء".into())
+                Err("قد يكون هذا الكائن غائبًا. افحصه أولًا، مثل: اذا س != لاشيء".into())
             }
-            Ok(other) => {
-                return Err(format!("هذا من النوع «{}» وليس كائنًا.", other.name()));
-            }
-            Err(message) => return Err(message),
+            Ok(other) => Err(format!("هذا من النوع «{}» وليس كائنًا.", other.name())),
+            Err(message) => Err(message),
+        }
+    }
+
+    /// The properties of an object that can be used here.
+    fn properties(&self, object: &Type) -> Vec<Found> {
+        let Type::Class(class, _) = object else {
+            return Vec::new();
         };
-        let inside = self.checker.is_inside(ty);
-        let properties = self.checker.classes[ty].properties.iter();
-        Ok(properties
+        let inside = self.checker.is_inside(*class);
+        let properties = self.checker.classes[*class].properties.iter();
+        properties
             .filter(|property| property.ty != Type::Unknown && (inside || !property.syntax.private))
             .map(property)
-            .collect())
+            .collect()
     }
 
     /// What `name` means, where `value` is the path that begins with it.
@@ -263,19 +320,19 @@ impl<'a> Place<'a> {
         }
     }
 
-    /// The type of a property that can be used here.
-    fn accessible(&self, object: &Type, name: &str) -> Option<&Type> {
+    /// A property that can be used here.
+    fn accessible(&self, object: &Type, name: &str) -> Option<&Property<'a>> {
         let Type::Class(class, _) = object else {
             return None;
         };
         let mut properties = self.checker.classes[*class].properties.iter();
         let property = properties.find(|property| property.syntax.name.text == name)?;
         let hidden = property.syntax.private && !self.checker.is_inside(*class);
-        (!hidden && property.ty != Type::Unknown).then_some(&property.ty)
+        (!hidden && property.ty != Type::Unknown).then_some(property)
     }
 }
 
-fn property(property: &super::classes::Property) -> Found {
+fn property(property: &Property) -> Found {
     Found {
         name: property.syntax.name.text.clone(),
         constant: property.syntax.constant,

@@ -30,6 +30,15 @@ pub struct Property<'a> {
     pub(super) setter: Option<usize>,
 }
 
+impl Property<'_> {
+    /// Whether an existing object can change it, or what is inside it when it
+    /// is not `last` on the path.
+    pub(super) fn can_change(&self, last: bool) -> bool {
+        let accessors = self.getter.is_some() || self.setter.is_some();
+        !self.syntax.constant && (last || !accessors)
+    }
+}
+
 /// A property of a class, by index.
 #[derive(Clone, Copy)]
 pub struct Found {
@@ -370,6 +379,9 @@ impl<'a> Checker<'a> {
         last: bool,
     ) -> bool {
         let property = &self.classes[found.class].properties[found.index];
+        if property.can_change(last) {
+            return true;
+        }
         let defined = property.syntax.name.span;
         let shown = excerpt(&name.text);
         let error = if property.syntax.constant {
@@ -379,7 +391,7 @@ impl<'a> Checker<'a> {
                 format!("لا يمكن تغيير الخاصية «{shown}» لأنها ثابتة."),
             )
             .with_hint("تأخذ الخاصية الثابتة قيمتها عند إنشاء الكائن فقط.")
-        } else if !last && (property.getter.is_some() || property.setter.is_some()) {
+        } else {
             Diagnostic::error(
                 "E6006",
                 name.span,
@@ -388,8 +400,6 @@ impl<'a> Checker<'a> {
                 ),
             )
             .with_hint("انسخها إلى متغير، ثم غيّر المتغير، ثم ضعه في الخاصية.")
-        } else {
-            return true;
         };
         self.report(error.with_related(defined, "تعريف الخاصية"));
         false

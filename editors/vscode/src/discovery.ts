@@ -33,7 +33,8 @@ export function discovery(client: () => LanguageClient | undefined): vscode.Disp
   const changed = new vscode.EventEmitter<vscode.Uri>();
   const ask = async <T>(
     method: string,
-    { document, selection }: vscode.TextEditor,
+    document: vscode.TextDocument,
+    selection: vscode.Selection,
     more: object = {},
   ): Promise<T | undefined> => {
     const server = client();
@@ -58,7 +59,7 @@ export function discovery(client: () => LanguageClient | undefined): vscode.Disp
     const { document } = editor;
     const { version } = document;
     const hadSelection = !editor.selection.isEmpty;
-    const found = await ask<Members>("aql/members", editor);
+    const found = await ask<Members>("aql/members", document, editor.selection);
     if (found === undefined) {
       return;
     }
@@ -96,9 +97,10 @@ export function discovery(client: () => LanguageClient | undefined): vscode.Disp
     if (editor === undefined) {
       return;
     }
-    const { document } = editor;
+    // The cursor can move while the list is open.
+    const { document, selection } = editor;
     const { version } = document;
-    const found = await ask<Parts>("aql/classParts", editor);
+    const found = await ask<Parts>("aql/classParts", document, selection);
     if (found === undefined) {
       return;
     }
@@ -116,6 +118,7 @@ export function discovery(client: () => LanguageClient | undefined): vscode.Disp
         label: `${words[kind]}: ${name}`,
         picked: selected,
         index,
+        ...(kind === "object" && { detail: "بقيم بسيطة. غيّرها إذا كان «تعديل» في الصنف لا يقبلها." }),
       })),
       {
         title: `أجزاء الصنف ${found.class}`,
@@ -132,7 +135,7 @@ export function discovery(client: () => LanguageClient | undefined): vscode.Disp
       return;
     }
     const wanted = chosen.map(({ index }) => index);
-    const parts = await ask<Parts>("aql/classParts", editor, { wanted });
+    const parts = await ask<Parts>("aql/classParts", document, selection, { wanted });
     if (parts === undefined || parts.problem !== undefined) {
       say(parts?.problem ?? CHANGED);
       return;

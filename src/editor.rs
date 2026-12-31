@@ -2,10 +2,10 @@
 
 use std::collections::HashSet;
 
-use crate::ast::{walk, Expr, ExprKind, Name, Node, Program, Property, StatementKind};
+use crate::ast::{walk, Expr, ExprKind, Name, Node, Parameter, Program, Property, StatementKind};
 use crate::check;
 use crate::check::place::{Found, Meaning, Place, Step};
-use crate::lexer::{self, continues_identifier, Keyword, Token};
+use crate::lexer::{self, continues_identifier, Keyword, Token, TokenKind};
 use crate::parser;
 use crate::source::{SourceFile, Span};
 
@@ -83,12 +83,26 @@ fn word_at(text: &str, offset: usize) -> Span {
 
 /// The variables that fit after the dot before `word`.
 fn owners(text: &str, line_start: usize, word: Span) -> Vec<Symbol> {
-    let Some(path) = path_before(&text[line_start..word.start]) else {
+    let line = &text[line_start..word.start];
+    let Some((before, path)) = path_before(line) else {
         return Vec::new();
     };
-    let rest = &text[word.end..];
-    let rest = &rest[..rest.find(['\n', '\r']).unwrap_or(rest.len())];
-    let indexes = indexes_after(rest);
+    let line_end = text[word.end..].find(['\n', '\r']);
+    let line_end = line_end.map_or(text.len(), |end| word.end + end);
+    let (indexes, mut after) = indexes_after(text, Span::new(word.end, line_end));
+    // Another path can follow already, as in `اسم.|.الطالب`.
+    let mut owner = None;
+    if text[after..line_end].starts_with('.') {
+        let tokens = tokens(text, Span::new(after + 1, line_end));
+        let Some(path) = parser::parse_path(&tokens, SourceFile::new("", vec![]).lines()) else {
+            return Vec::new();
+        };
+        after = path.span.end;
+        owner = Some(path);
+    }
+    let after = text[after..line_end].trim_start_matches([' ', '\t']);
+    let assigned = before.trim().is_empty()
+        && (after.starts_with("+=") || after.starts_with('=') && !after.starts_with("=="));
     // A name in place of the missing one, so that the line can be understood.
     let source = SourceFile::new(
         "",
@@ -97,8 +111,31 @@ fn owners(text: &str, line_start: usize, word: Span) -> Vec<Symbol> {
             .into_bytes(),
     );
     let program = crate::parse(&source).program;
-    let owners = Place::new(&program, word.start).owners(&path, indexes);
+    if in_default(&program, before, word.start) {
+        return Vec::new();
+    }
+    let mut place = Place::new(&program, word.start);
+    let owners = match owner {
+        Some(owner) => place.between(&path, indexes, &owner, assigned),
+        None => place.owners(&path, indexes, assigned),
+    };
     owners.into_iter().map(variable).collect()
+}
+
+/// True in a value that a parameter has by default, which uses no variables.
+/// `line` is what comes before it on its line, for a function that is not
+/// finished.
+fn in_default(program: &Program, line: &str, offset: usize) -> bool {
+    let inside = |parameter: &Parameter| {
+        let default = parameter.default.as_ref();
+        default.is_some_and(|value| value.span.start <= offset && offset <= value.span.end)
+    };
+    let first = line.split_whitespace().next();
+    first.and_then(Keyword::from_word) == Some(Keyword::Function)
+        || program.statements.iter().any(|statement| {
+            matches!(&statement.kind, StatementKind::Function { parameters, .. }
+                if parameters.iter().any(inside))
+        })
 }
 
 fn variable(found: Found) -> Symbol {
@@ -113,8 +150,9 @@ fn variable(found: Found) -> Symbol {
     }
 }
 
-/// The names of `أ.ب[0].` at the end of a line that stops after a dot.
-fn path_before(line: &str) -> Option<Vec<Step>> {
+/// The names of `أ.ب[0].` at the end of a line that stops after a dot, and what
+/// comes before them.
+fn path_before(line: &str) -> Option<(&str, Vec<Step>)> {
     let mut rest = line.trim_end();
     let mut path = Vec::new();
     while let Some(before) = rest.strip_suffix('.') {
@@ -145,13 +183,15 @@ fn path_before(line: &str) -> Option<Vec<Step>> {
         });
     }
     path.reverse();
-    Some(path)
+    Some((rest, path))
 }
 
-fn indexes_after(rest: &str) -> usize {
+/// The number of indexes that a part of the text begins with, and the place
+/// after them and the blanks around them.
+fn indexes_after(text: &str, part: Span) -> (usize, usize) {
     let mut depth = 0;
     let mut indexes = 0;
-    for c in rest.chars() {
+    for (at, c) in text[part.start..part.end].char_indices() {
         match c {
             '[' => depth += 1,
             ']' if depth > 0 => {
@@ -159,10 +199,10 @@ fn indexes_after(rest: &str) -> usize {
                 indexes += usize::from(depth == 0);
             }
             _ if depth > 0 || matches!(c, ' ' | '\t') => {}
-            _ => break,
+            _ => return (indexes, part.start + at),
         }
     }
-    indexes
+    (indexes, part.end)
 }
 
 /// The object that the editor asked about, and the properties that can be
@@ -188,6 +228,14 @@ pub fn members(text: &str, program: &Program, selected: Span) -> Result<Members,
             Some(path) => object = path.span,
             None => return choose(),
         }
+    }
+    // Comments around the object are not part of it.
+    let selected = tokens(text, object);
+    let mut written = (selected.iter())
+        .filter(|token| !matches!(token.kind, TokenKind::Newline | TokenKind::End));
+    if let Some(first) = written.next() {
+        let last = written.next_back().unwrap_or(first);
+        object = Span::new(first.span.start, last.span.end);
     }
     let line = line_start(text, object.start);
     if !matches!(context(&text[line..object.start]), Context::Code) {
@@ -226,7 +274,7 @@ pub fn members(text: &str, program: &Program, selected: Span) -> Result<Members,
             | ExprKind::Property { .. }
             | ExprKind::Index { .. }
     );
-    let written = if is_final || inside.starts_with('(') && value.span == object {
+    let written = if is_final || in_brackets(&tokens(text, object)) {
         inside.to_string()
     } else {
         format!("({inside})")
@@ -236,6 +284,20 @@ pub fn members(text: &str, program: &Program, selected: Span) -> Result<Members,
         written,
         properties,
     })
+}
+
+/// True if the first bracket closes at the last token, before the `End`.
+fn in_brackets(tokens: &[Token]) -> bool {
+    let mut depth = 0;
+    let closed = tokens.iter().position(|token| {
+        match token.kind {
+            TokenKind::LeftParen | TokenKind::LeftBracket => depth += 1,
+            TokenKind::RightParen | TokenKind::RightBracket => depth -= 1,
+            _ => {}
+        }
+        depth == 0
+    });
+    closed.is_some_and(|closed| closed > 0 && closed + 2 == tokens.len())
 }
 
 /// The tokens of a part of the text, with their places in the whole.

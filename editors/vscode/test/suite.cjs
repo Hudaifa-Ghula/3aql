@@ -240,6 +240,21 @@ const tests = {
       again.selection = new vscode.Selection(1, 0, 2, 4);
     }
     await diagnostics(document, 0);
+    // The list stays about its class when the cursor moves to another one.
+    const two = await open("صنفان.aql", "صنف أ\n    س: عدد\nانهاء صنف\nصنف ب\n    ص: نص\nانهاء صنف\n");
+    two.selection = new vscode.Selection(1, 4, 1, 4);
+    const moved = await ask("aql.writeClassParts", ["قراءة: س", "تعديل: س", "كائن جديد: أ_جديد"]);
+    two.selection = new vscode.Selection(4, 4, 4, 4);
+    await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+    await until(async () => (await inWorkbench(quickPick)).join() === "اكتبها في الملف,ألغِ");
+    await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+    await moved.ended;
+    assert.equal(
+      two.document.getText(),
+      `صنف أ\n    س: عدد\n${GETTER}\n${SETTER}    انهاء خاصية\nانهاء صنف\nصنف ب\n    ص: نص\nانهاء صنف\n`,
+    );
+    const first = await vscode.window.showTextDocument(document);
+    first.selection = new vscode.Selection(1, 0, 2, 4);
     // Only the new object is left to write.
     const { ended } = await ask("aql.writeClassParts", labels.slice(3));
     await vscode.commands.executeCommand("workbench.action.closeQuickOpen");
@@ -405,10 +420,12 @@ const tests = {
       await layout("aql", "left", right);
       await values.update("rightToLeft", undefined, vscode.ConfigurationTarget.Global);
       await layout("aql", "right", right);
-      const { missed, drawnAgain } = await measure("aql");
-      assert.equal(missed, 0, "letters the mouse cannot reach");
-      // These lines were on the screen before the rule came back.
-      assert.ok(drawnAgain, "VS Code still remembers the old width of the lines");
+      // Letters the mouse cannot reach, and lines that were on the screen before
+      // the rule came back, whose old width VS Code may still remember.
+      await until(async () => {
+        const seen = await measure("aql");
+        return seen !== undefined && seen.missed === 0 && seen.drawnAgain;
+      });
       // The cursor is drawn where the text is, also on an empty line.
       for (const [line, column, from] of CURSORS) {
         editor.selection = new vscode.Selection(line, column, line, column);
@@ -832,7 +849,12 @@ async function runFile(document) {
   await vscode.window.showTextDocument(document);
   const ended = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("the program did not end")), 30_000);
-    const listener = vscode.tasks.onDidEndTaskProcess(({ exitCode }) => {
+    // An earlier program can end late.
+    const name = vscode.workspace.asRelativePath(document.uri);
+    const listener = vscode.tasks.onDidEndTaskProcess(({ execution, exitCode }) => {
+      if (execution.task.name !== name) {
+        return;
+      }
       clearTimeout(timer);
       listener.dispose();
       resolve(exitCode);

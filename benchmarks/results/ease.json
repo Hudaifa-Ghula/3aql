@@ -1,0 +1,608 @@
+{
+ "mistakes": {
+  "index": {
+   "title": "Reads one element too many",
+   "aql": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "",
+    "said": "خطأ [R2001] في index.aql، السطر 4، العمود 24\nلا يوجد عنصر رقمه 3، لأن طول القائمة 3.\nأرقام العناصر تبدأ من 0 وتنتهي قبل الطول بواحد."
+   },
+   "c": {
+    "outcome": "wrong or missing answer, no word about it",
+    "status": 0,
+    "output": "955518192",
+    "said": ""
+   },
+   "python": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "",
+    "said": "Traceback (most recent call last):\n  File \"index.py\", line 4, in <module>\n    total += grades[i]\n             ~~~~~~^^^\nIndexError: list index out of range"
+   }
+  },
+  "overflow": {
+   "title": "A product too large for 64 bits",
+   "aql": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "",
+    "said": "خطأ [R1001] في overflow.aql، السطر 3، العمود 21\nنتيجة العملية أكبر من مدى النوع «عدد».\nاستخدم أرقامًا أصغر أو النوع «عشري»."
+   },
+   "c": {
+    "outcome": "wrong or missing answer, no word about it",
+    "status": 0,
+    "output": "7034535277573963776",
+    "said": ""
+   },
+   "python": {
+    "outcome": "does what was meant",
+    "status": 0,
+    "output": "15511210043330985984000000",
+    "said": ""
+   }
+  },
+  "division": {
+   "title": "The average of 7 over 2",
+   "aql": {
+    "outcome": "does what was meant",
+    "status": 0,
+    "output": "3.5",
+    "said": ""
+   },
+   "c": {
+    "outcome": "wrong or missing answer, no word about it",
+    "status": 0,
+    "output": "3.0",
+    "said": ""
+   },
+   "python": {
+    "outcome": "does what was meant",
+    "status": 0,
+    "output": "3.5",
+    "said": ""
+   }
+  },
+  "no_value": {
+   "title": "Prints a variable that never got a value",
+   "aql": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "خطأ [E2001] في no_value.aql، السطر 4، العمود 6\nالاسم «الدرجة» غير معروف.\nعرّفه قبل استخدامه، مثل: متغير الاسم = 0"
+   },
+   "c": {
+    "outcome": "warning, and it still runs",
+    "status": 0,
+    "output": "32766",
+    "said": "no_value.c: In function ‘main’:\nno_value.c:8:5: warning: ‘grade’ is used uninitialized [-Wuninitialized]\n    8 |     printf(\"%d\\n\", grade);\n      |     ^~~~~~~~~~~~~~~~~~~~~\nno_value.c:4:9: note: ‘grade’ was declared here\n    4 |     int grade;\n      |         ^~~~~"
+   },
+   "python": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "",
+    "said": "Traceback (most recent call last):\n  File \"no_value.py\", line 3, in <module>\n    print(grade)\n          ^^^^^\nNameError: name 'grade' is not defined"
+   }
+  },
+  "typo": {
+   "title": "A misspelled name",
+   "aql": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "خطأ [E2001] في typo.aql، السطر 3، العمود 6\nالاسم «الدرجه» غير معروف.\nهل تقصد «الدرجة»؟"
+   },
+   "c": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "typo.c: In function ‘main’:\ntypo.c:6:20: error: ‘graed’ undeclared (first use in this function); did you mean ‘grade’?\n    6 |     printf(\"%d\\n\", graed);\n      |                    ^~~~~\n      |                    grade\ntypo.c:6:20: note: each undeclared identifier is reported only once for each function it appears in\ntypo.c:4:9: warning: unused variable ‘grade’ [-Wunused-variable]\n    4 |     int"
+   },
+   "python": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "start",
+    "said": "Traceback (most recent call last):\n  File \"typo.py\", line 3, in <module>\n    print(graed)\n          ^^^^^\nNameError: name 'graed' is not defined. Did you mean: 'grade'?"
+   }
+  },
+  "text_plus_number": {
+   "title": "Joins a text and a number with +",
+   "aql": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "خطأ [E1001] في text_plus_number.aql، السطر 2، العمود 6\nالعمليات الحسابية تعمل مع الأرقام فقط، لكن هذا من النوع «نص».\nلتحويل نص إلى رقم اكتب: عدد( ... ) والا 0، ولدمج النصوص اكتب: \"{الأول}{الثاني}\""
+   },
+   "c": {
+    "outcome": "warning, and it still runs",
+    "status": 0,
+    "output": "\u0014���d",
+    "said": "text_plus_number.c: In function ‘main’:\ntext_plus_number.c:5:5: warning: ‘__builtin_puts’ reading 1 or more bytes from a region of size 0 [-Wstringop-overread]\n    5 |     printf(\"%s\\n\", \"age: \" + age);\n      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+   },
+   "python": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "",
+    "said": "Traceback (most recent call last):\n  File \"text_plus_number.py\", line 2, in <module>\n    print(\"age: \" + age)\n          ~~~~~~~~^~~~~\nTypeError: can only concatenate str (not \"int\") to str"
+   }
+  },
+  "wrong_input": {
+   "title": "The user types a word instead of a number",
+   "aql": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "",
+    "said": "خطأ [R3001] في wrong_input.aql، السطر 1، العمود 20\n«عشرون» ليس عددًا صحيحًا.\nلمعالجة هذه الحالة دون إيقاف البرنامج أضف بعد القيمة: والا ثم قيمة بديلة."
+   },
+   "c": {
+    "outcome": "wrong or missing answer, no word about it",
+    "status": 0,
+    "output": "32768",
+    "said": ""
+   },
+   "python": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "",
+    "said": "Traceback (most recent call last):\n  File \"wrong_input.py\", line 1, in <module>\n    age = int(input())\nValueError: invalid literal for int() with base 10: 'عشرون'"
+   }
+  },
+  "zero": {
+   "title": "The remainder of a division by zero",
+   "aql": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "",
+    "said": "خطأ [R1002] في zero.aql، السطر 2، العمود 9\nلا يمكن القسمة على صفر.\nتأكد من أن المقسوم عليه ليس صفرًا قبل العملية."
+   },
+   "c": {
+    "outcome": "crashes without an explanation",
+    "status": -8,
+    "output": "",
+    "said": ""
+   },
+   "python": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "",
+    "said": "Traceback (most recent call last):\n  File \"zero.py\", line 2, in <module>\n    print(10 % count)\n          ~~~^~~~~~~\nZeroDivisionError: integer modulo by zero"
+   }
+  },
+  "no_result": {
+   "title": "A function that forgets a result on one path",
+   "aql": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "خطأ [E5006] في no_result.aql، السطر 1، العمود 6\nقد تنتهي الدالة «وصف» دون أن تصل إلى «ناتج».\nأضف «ناتج» مع قيمة في كل طريق، مثل آخر سطر فيها."
+   },
+   "c": {
+    "outcome": "warning, and it still runs",
+    "status": 0,
+    "output": "�\u000f\u001e�UH��\u0014",
+    "said": "no_result.c: In function ‘describe’:\nno_result.c:7:1: warning: control reaches end of non-void function [-Wreturn-type]\n    7 | }\n      | ^"
+   },
+   "python": {
+    "outcome": "wrong or missing answer, no word about it",
+    "status": 0,
+    "output": "None",
+    "said": ""
+   }
+  },
+  "one_equals": {
+   "title": "= instead of == in a condition",
+   "aql": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "خطأ [E3001] في one_equals.aql، السطر 2، العمود 7\nالمتوقع هنا نهاية السطر، لكن الموجود «=»."
+   },
+   "c": {
+    "outcome": "warning, and it still runs",
+    "status": 0,
+    "output": "five",
+    "said": "one_equals.c: In function ‘main’:\none_equals.c:5:9: warning: suggest parentheses around assignment used as truth value [-Wparentheses]\n    5 |     if (x = 5) {\n      |         ^"
+   },
+   "python": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    import sys; compile(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1], 'exec')\n                ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"one_equals.py\", line 2\n    if x = 5:\n       ^^^^^\nSyntaxError: invalid syntax. Maybe you meant '==' or ':=' instead of '='?"
+   }
+  },
+  "not_closed": {
+   "title": "A bracket or block that is not closed",
+   "aql": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "خطأ [E3008] في not_closed.aql، السطر 1، العمود 1\nبدأ التكرار «كرر» في السطر 1، لكن الملف انتهى قبل إغلاقه.\nأضف «انهاء كرر» في مكانه المناسب."
+   },
+   "c": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "not_closed.c: In function ‘main’:\nnot_closed.c:7:1: error: expected declaration or statement at end of input\n    7 | }\n      | ^"
+   },
+   "python": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    import sys; compile(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1], 'exec')\n                ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"not_closed.py\", line 1\n    for i in range(3:\n                    ^\nSyntaxError: invalid syntax"
+   }
+  },
+  "same_text": {
+   "title": "Compares two texts with ==",
+   "aql": {
+    "outcome": "does what was meant",
+    "status": 0,
+    "output": "متفقان",
+    "said": ""
+   },
+   "c": {
+    "outcome": "warning, and it still runs",
+    "status": 0,
+    "output": "مختلفان",
+    "said": "same_text.c: In function ‘main’:\nsame_text.c:6:14: warning: comparison with string literal results in unspecified behavior [-Waddress]\n    6 |     if (word == \"نعم\") {\n      |              ^~"
+   },
+   "python": {
+    "outcome": "does what was meant",
+    "status": 0,
+    "output": "متفقان",
+    "said": ""
+   }
+  },
+  "copied_list": {
+   "title": "Changes a copy of a list",
+   "aql": {
+    "outcome": "does what was meant",
+    "status": 0,
+    "output": "1",
+    "said": ""
+   },
+   "c": {
+    "outcome": "wrong or missing answer, no word about it",
+    "status": 0,
+    "output": "9",
+    "said": ""
+   },
+   "python": {
+    "outcome": "wrong or missing answer, no word about it",
+    "status": 0,
+    "output": "9",
+    "said": ""
+   }
+  },
+  "hidden_branch": {
+   "title": "A type mistake in a branch that does not run",
+   "aql": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "خطأ [E1001] في hidden_branch.aql، السطر 3، العمود 10\nالعمليات الحسابية تعمل مع الأرقام فقط، لكن هذا من النوع «نص».\nلتحويل نص إلى رقم اكتب: عدد( ... ) والا 0، ولدمج النصوص اكتب: \"{الأول}{الثاني}\""
+   },
+   "c": {
+    "outcome": "warning, and it still runs",
+    "status": 0,
+    "output": "ناجح",
+    "said": "hidden_branch.c: In function ‘main’:\nhidden_branch.c:6:26: warning: format ‘%s’ expects argument of type ‘char *’, but argument 2 has type ‘int’ [-Wformat=]\n    6 |         printf(\"missing %s\\n\", 50 - grade);\n      |                         ~^     ~~~~~~~~~~\n      |                          |        |\n      |                          char *   int\n      |                         %d"
+   },
+   "python": {
+    "outcome": "works, and the mistake stays hidden",
+    "status": 0,
+    "output": "ناجح",
+    "said": ""
+   }
+  },
+  "endless_calls": {
+   "title": "A function that calls itself for ever",
+   "aql": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "",
+    "said": "خطأ [R1006] في endless_calls.aql، السطر 1، العمود 6\nاستدعت الدوال بعضها مرات كثيرة جدًا دون أن تنتهي.\nتأكد من أن للدالة حالة تتوقف عندها عن استدعاء نفسها."
+   },
+   "c": {
+    "outcome": "warning, and it still runs",
+    "status": -11,
+    "output": "",
+    "said": "endless_calls.c: In function ‘count’:\nendless_calls.c:3:5: warning: infinite recursion detected [-Winfinite-recursion]\n    3 | int count(int x) {\n      |     ^~~~~\nendless_calls.c:4:12: note: recursive call\n    4 |     return count(x + 1) + 1;\n      |            ^~~~~~~~~~~~"
+   },
+   "python": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "",
+    "said": "Traceback (most recent call last):\n  File \"endless_calls.py\", line 5, in <module>\n    print(count(1))\n          ~~~~~^^^\n  File \"endless_calls.py\", line 2, in count\n    return count(x + 1) + 1\n           ~~~~~^^^^^^^\n  File \"endless_calls.py\", line 2, in count\n    return count(x + 1) + 1\n           ~~~~~^^^^^^^\n  File \"endless_calls.py\", line 2, in count\n    return count(x + 1) + 1\n           ~~~~"
+   }
+  },
+  "missing_argument": {
+   "title": "A call with an argument missing",
+   "aql": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "خطأ [E5002] في missing_argument.aql، السطر 5، العمود 6\nينقص المدخل «العرض» عند استدعاء «مساحة»."
+   },
+   "c": {
+    "outcome": "refused before it runs",
+    "status": null,
+    "output": null,
+    "said": "missing_argument.c: In function ‘main’:\nmissing_argument.c:9:20: error: too few arguments to function ‘area’\n    9 |     printf(\"%d\\n\", area(5));\n      |                    ^~~~\nmissing_argument.c:3:5: note: declared here\n    3 | int area(int length, int width) {\n      |     ^~~~"
+   },
+   "python": {
+    "outcome": "stops with a message",
+    "status": 1,
+    "output": "start",
+    "said": "Traceback (most recent call last):\n  File \"missing_argument.py\", line 6, in <module>\n    print(area(5))\n          ~~~~^^^\nTypeError: area() missing 1 required positional argument: 'width'"
+   }
+  }
+ },
+ "size": {
+  "assign": {
+   "aql": {
+    "lines": 14,
+    "words": 84
+   },
+   "c": {
+    "lines": 22,
+    "words": 156
+   },
+   "python": {
+    "lines": 14,
+    "words": 95
+   }
+  },
+  "assign_many": {
+   "aql": {
+    "lines": 17,
+    "words": 100
+   },
+   "c": {
+    "lines": 27,
+    "words": 197
+   },
+   "python": {
+    "lines": 16,
+    "words": 115
+   }
+  },
+  "assign_one": {
+   "aql": {
+    "lines": 15,
+    "words": 90
+   },
+   "c": {
+    "lines": 25,
+    "words": 179
+   },
+   "python": {
+    "lines": 15,
+    "words": 105
+   }
+  },
+  "calls": {
+   "aql": {
+    "lines": 8,
+    "words": 86
+   },
+   "c": {
+    "lines": 16,
+    "words": 128
+   },
+   "python": {
+    "lines": 8,
+    "words": 84
+   }
+  },
+  "decimals": {
+   "aql": {
+    "lines": 19,
+    "words": 130
+   },
+   "c": {
+    "lines": 27,
+    "words": 197
+   },
+   "python": {
+    "lines": 18,
+    "words": 126
+   }
+  },
+  "halving": {
+   "aql": {
+    "lines": 14,
+    "words": 61
+   },
+   "c": {
+    "lines": 22,
+    "words": 119
+   },
+   "python": {
+    "lines": 13,
+    "words": 68
+   }
+  },
+  "integers": {
+   "aql": {
+    "lines": 12,
+    "words": 55
+   },
+   "c": {
+    "lines": 20,
+    "words": 117
+   },
+   "python": {
+    "lines": 12,
+    "words": 64
+   }
+  },
+  "list": {
+   "aql": {
+    "lines": 15,
+    "words": 78
+   },
+   "c": {
+    "lines": 23,
+    "words": 157
+   },
+   "python": {
+    "lines": 14,
+    "words": 90
+   }
+  },
+  "objects": {
+   "aql": {
+    "lines": 19,
+    "words": 88
+   },
+   "c": {
+    "lines": 26,
+    "words": 166
+   },
+   "python": {
+    "lines": 22,
+    "words": 132
+   }
+  },
+  "output": {
+   "aql": {
+    "lines": 4,
+    "words": 22
+   },
+   "c": {
+    "lines": 12,
+    "words": 70
+   },
+   "python": {
+    "lines": 5,
+    "words": 34
+   }
+  },
+  "parameter": {
+   "aql": {
+    "lines": 16,
+    "words": 107
+   },
+   "c": {
+    "lines": 24,
+    "words": 173
+   },
+   "python": {
+    "lines": 15,
+    "words": 109
+   }
+  },
+  "parse_always": {
+   "aql": {
+    "lines": 12,
+    "words": 67
+   },
+   "c": {
+    "lines": 23,
+    "words": 162
+   },
+   "python": {
+    "lines": 9,
+    "words": 66
+   }
+  },
+  "parse_once": {
+   "aql": {
+    "lines": 12,
+    "words": 67
+   },
+   "c": {
+    "lines": 22,
+    "words": 147
+   },
+   "python": {
+    "lines": 9,
+    "words": 66
+   }
+  },
+  "recursion": {
+   "aql": {
+    "lines": 8,
+    "words": 48
+   },
+   "c": {
+    "lines": 16,
+    "words": 92
+   },
+   "python": {
+    "lines": 8,
+    "words": 50
+   }
+  },
+  "sort": {
+   "aql": {
+    "lines": 24,
+    "words": 155
+   },
+   "c": {
+    "lines": 32,
+    "words": 235
+   },
+   "python": {
+    "lines": 21,
+    "words": 156
+   }
+  },
+  "startup": {
+   "aql": {
+    "lines": 1,
+    "words": 4
+   },
+   "c": {
+    "lines": 5,
+    "words": 22
+   },
+   "python": {
+    "lines": 1,
+    "words": 4
+   }
+  },
+  "table": {
+   "aql": {
+    "lines": 19,
+    "words": 94
+   },
+   "c": {
+    "lines": 26,
+    "words": 196
+   },
+   "python": {
+    "lines": 15,
+    "words": 109
+   }
+  },
+  "texts": {
+   "aql": {
+    "lines": 7,
+    "words": 34
+   },
+   "c": {
+    "lines": 29,
+    "words": 208
+   },
+   "python": {
+    "lines": 8,
+    "words": 45
+   }
+  },
+  "words": {
+   "aql": {
+    "lines": 14,
+    "words": 81
+   },
+   "c": {
+    "lines": 30,
+    "words": 217
+   },
+   "python": {
+    "lines": 13,
+    "words": 89
+   }
+  }
+ }
+}

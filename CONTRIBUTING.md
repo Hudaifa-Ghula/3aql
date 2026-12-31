@@ -74,4 +74,5 @@ cargo test --workspace
 | `docs/` | Guides in Arabic, and the exact grammar and error codes in English |
 | `installer/` | Windows installer: wizard, zip and one-line command |
 | `examples/`, `tests/` | Sample programs and tests |
+| `benchmarks/` | Speed against Python and C, and what happens after mistakes |
 | `tools/` | Generator of `src/identifier_tables.rs` (Python 3) |

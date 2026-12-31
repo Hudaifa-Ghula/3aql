@@ -47,8 +47,9 @@
 قد تتغير اللغة، وقد تحتاج برامجك إلى تعديل بعد التحديث.
 
 - **يعمل:** المتغيرات والحساب والنصوص والشروط والتكرار والدوال والإدخال والقوائم والأصناف، ورسائل الخطأ بالعربية، وإضافة VS Code التي تعرض الملفات من اليمين إلى اليسار.
-- **لم يُبنَ بعد:** اكتشاف الأعضاء في المحرر. ولم نقس السرعة بعد.
-- جُرّب على ويندوز (x86-64) فقط، ومعالج التثبيت يضيف معه مترجم C الذي يحتاج إليه.
+- **الجديد في المصدر:** يقترح المحرر الكائن بعد اسم الخاصية، والخاصية بعد تحديد الكائن.
+- **السرعة:** في 19 برنامجًا صغيرًا على جهاز لينكس كان عقل أسرع من بايثون بين 1.3 و75 مرة، ومقاربًا للغة C في 8 منها وأبطأ منها في 8. [التفاصيل، ومنها أين يخسر عقل](benchmarks/README.md) (بالإنجليزية).
+- الإصدارات لويندوز (x86-64) فقط. المصدر يعمل على لينكس أيضًا، ولم يُجرّب على macOS. ومعالج التثبيت يضيف معه مترجم C الذي يحتاج إليه.
 - طول القائمة ثابت، ولا ترى الدوال المتغيرات التي خارجها.
 - نافذة Windows Terminal تعرض العربية بترتيب خاطئ. أما VS Code مع الإضافة فيعرضها بترتيبها الصحيح في نافذة الأوامر.
 - **المصدر هنا أحدث من [الإصدار 0.2.0](https://github.com/Hudaifa-Ghula/3aql/releases/tag/v0.2.0):** في ذلك الإصدار تعمل البرامج في لوحة اسمها «عقل»، ونافذة أوامر VS Code تعرض العربية بترتيب خاطئ. وقد لا تحدد الفأرة النص في ملف كان مفتوحًا عند تشغيل VS Code، فاضغط `Ctrl+B` مرتين. وليست فيه الأصناف. يأتي كل هذا في الإصدار القادم.
@@ -82,7 +83,7 @@ The language can still change, and programs may need edits after an update.
 | VS Code extension: right-to-left editing, coloring, live errors, completion, running programs | Working, with the known problems below |
 | Classes with private and constant properties and accessors | New: only in the source, not in the download yet |
 | Choosing a property from the object, or the object from the property, in the editor | New: only in the source, tested on Linux and not yet on Windows |
-| Benchmarks | Not done, so there are no speed claims |
+| Speed | On Linux, 1.3 to 75 times faster than Python in 19 small programs. Against C: about the same in 8, faster in 3, slower in 8. [Details, and where 3aql loses](benchmarks/README.md). Not measured on Windows with this version |
 
 Known limits:
 

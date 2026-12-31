@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 930 588" role="img" aria-label="What happens after a beginner&#x27;s mistake" font-family="system-ui, 'Segoe UI', Arial, sans-serif" font-size="13">
+<rect width="930" height="588" fill="#ffffff"/>
+<text x="20.0" y="30.0" fill="#191919" text-anchor="start" font-size="18" font-weight="600">What happens after a beginner&#x27;s mistake</text>
+<text x="20.0" y="52.0" fill="#666666" text-anchor="start" font-size="13" font-weight="400">16 mistakes that we chose, written the natural way in each language, and run.</text>
+<text x="330.0" y="80.0" fill="#191919" text-anchor="start" font-size="13" font-weight="600">3aql</text>
+<text x="530.0" y="80.0" fill="#191919" text-anchor="start" font-size="13" font-weight="600">C with -Wall -Wextra</text>
+<text x="730.0" y="80.0" fill="#191919" text-anchor="start" font-size="13" font-weight="600">Python</text>
+<line x1="20.0" y1="115.0" x2="910.0" y2="115.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="108.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Reads one element too many</text>
+<circle cx="337" cy="103.5" r="8" fill="#257de0"/>
+<text x="337.0" y="108.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="352.0" y="108.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<circle cx="537" cy="103.5" r="8" fill="#dc3c3d"/>
+<text x="537.0" y="108.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✕</text>
+<text x="552.0" y="108.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Wrong, says nothing</text>
+<circle cx="737" cy="103.5" r="8" fill="#257de0"/>
+<text x="737.0" y="108.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="752.0" y="108.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<line x1="20.0" y1="145.0" x2="910.0" y2="145.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="138.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">A product too large for 64 bits</text>
+<circle cx="337" cy="133.5" r="8" fill="#257de0"/>
+<text x="337.0" y="138.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="352.0" y="138.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<circle cx="537" cy="133.5" r="8" fill="#dc3c3d"/>
+<text x="537.0" y="138.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✕</text>
+<text x="552.0" y="138.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Wrong, says nothing</text>
+<circle cx="737" cy="133.5" r="8" fill="#0aac23"/>
+<text x="737.0" y="138.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="752.0" y="138.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Does what was meant</text>
+<line x1="20.0" y1="175.0" x2="910.0" y2="175.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="168.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">The average of 7 over 2</text>
+<circle cx="337" cy="163.5" r="8" fill="#0aac23"/>
+<text x="337.0" y="168.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="352.0" y="168.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Does what was meant</text>
+<circle cx="537" cy="163.5" r="8" fill="#dc3c3d"/>
+<text x="537.0" y="168.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✕</text>
+<text x="552.0" y="168.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Wrong, says nothing</text>
+<circle cx="737" cy="163.5" r="8" fill="#0aac23"/>
+<text x="737.0" y="168.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="752.0" y="168.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Does what was meant</text>
+<line x1="20.0" y1="205.0" x2="910.0" y2="205.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="198.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Prints a variable that never got a value</text>
+<circle cx="337" cy="193.5" r="8" fill="#0aac23"/>
+<text x="337.0" y="198.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="352.0" y="198.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<circle cx="537" cy="193.5" r="8" fill="#fbb315"/>
+<text x="537.0" y="198.0" fill="#191919" text-anchor="middle" font-size="11" font-weight="700">!</text>
+<text x="552.0" y="198.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Warning, still runs</text>
+<circle cx="737" cy="193.5" r="8" fill="#257de0"/>
+<text x="737.0" y="198.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="752.0" y="198.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<line x1="20.0" y1="235.0" x2="910.0" y2="235.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="228.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">A misspelled name</text>
+<circle cx="337" cy="223.5" r="8" fill="#0aac23"/>
+<text x="337.0" y="228.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="352.0" y="228.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<circle cx="537" cy="223.5" r="8" fill="#0aac23"/>
+<text x="537.0" y="228.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="552.0" y="228.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<circle cx="737" cy="223.5" r="8" fill="#257de0"/>
+<text x="737.0" y="228.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="752.0" y="228.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<line x1="20.0" y1="265.0" x2="910.0" y2="265.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="258.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Joins a text and a number with +</text>
+<circle cx="337" cy="253.5" r="8" fill="#0aac23"/>
+<text x="337.0" y="258.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="352.0" y="258.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<circle cx="537" cy="253.5" r="8" fill="#fbb315"/>
+<text x="537.0" y="258.0" fill="#191919" text-anchor="middle" font-size="11" font-weight="700">!</text>
+<text x="552.0" y="258.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Warning, still runs</text>
+<circle cx="737" cy="253.5" r="8" fill="#257de0"/>
+<text x="737.0" y="258.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="752.0" y="258.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<line x1="20.0" y1="295.0" x2="910.0" y2="295.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="288.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">The user types a word instead of a number</text>
+<circle cx="337" cy="283.5" r="8" fill="#257de0"/>
+<text x="337.0" y="288.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="352.0" y="288.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<circle cx="537" cy="283.5" r="8" fill="#dc3c3d"/>
+<text x="537.0" y="288.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✕</text>
+<text x="552.0" y="288.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Wrong, says nothing</text>
+<circle cx="737" cy="283.5" r="8" fill="#257de0"/>
+<text x="737.0" y="288.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="752.0" y="288.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<line x1="20.0" y1="325.0" x2="910.0" y2="325.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="318.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">The remainder of a division by zero</text>
+<circle cx="337" cy="313.5" r="8" fill="#257de0"/>
+<text x="337.0" y="318.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="352.0" y="318.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<circle cx="537" cy="313.5" r="8" fill="#dc3c3d"/>
+<text x="537.0" y="318.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✕</text>
+<text x="552.0" y="318.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Crashes, no explanation</text>
+<circle cx="737" cy="313.5" r="8" fill="#257de0"/>
+<text x="737.0" y="318.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="752.0" y="318.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<line x1="20.0" y1="355.0" x2="910.0" y2="355.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="348.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">A function that forgets a result on one path</text>
+<circle cx="337" cy="343.5" r="8" fill="#0aac23"/>
+<text x="337.0" y="348.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="352.0" y="348.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<circle cx="537" cy="343.5" r="8" fill="#fbb315"/>
+<text x="537.0" y="348.0" fill="#191919" text-anchor="middle" font-size="11" font-weight="700">!</text>
+<text x="552.0" y="348.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Warning, still runs</text>
+<circle cx="737" cy="343.5" r="8" fill="#dc3c3d"/>
+<text x="737.0" y="348.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✕</text>
+<text x="752.0" y="348.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Wrong, says nothing</text>
+<line x1="20.0" y1="385.0" x2="910.0" y2="385.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="378.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">= instead of == in a condition</text>
+<circle cx="337" cy="373.5" r="8" fill="#0aac23"/>
+<text x="337.0" y="378.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="352.0" y="378.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<circle cx="537" cy="373.5" r="8" fill="#fbb315"/>
+<text x="537.0" y="378.0" fill="#191919" text-anchor="middle" font-size="11" font-weight="700">!</text>
+<text x="552.0" y="378.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Warning, still runs</text>
+<circle cx="737" cy="373.5" r="8" fill="#0aac23"/>
+<text x="737.0" y="378.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="752.0" y="378.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<line x1="20.0" y1="415.0" x2="910.0" y2="415.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="408.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">A bracket or block that is not closed</text>
+<circle cx="337" cy="403.5" r="8" fill="#0aac23"/>
+<text x="337.0" y="408.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="352.0" y="408.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<circle cx="537" cy="403.5" r="8" fill="#0aac23"/>
+<text x="537.0" y="408.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="552.0" y="408.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<circle cx="737" cy="403.5" r="8" fill="#0aac23"/>
+<text x="737.0" y="408.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="752.0" y="408.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<line x1="20.0" y1="445.0" x2="910.0" y2="445.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="438.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Compares two texts with ==</text>
+<circle cx="337" cy="433.5" r="8" fill="#0aac23"/>
+<text x="337.0" y="438.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="352.0" y="438.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Does what was meant</text>
+<circle cx="537" cy="433.5" r="8" fill="#fbb315"/>
+<text x="537.0" y="438.0" fill="#191919" text-anchor="middle" font-size="11" font-weight="700">!</text>
+<text x="552.0" y="438.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Warning, still runs</text>
+<circle cx="737" cy="433.5" r="8" fill="#0aac23"/>
+<text x="737.0" y="438.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="752.0" y="438.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Does what was meant</text>
+<line x1="20.0" y1="475.0" x2="910.0" y2="475.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="468.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Changes a copy of a list</text>
+<circle cx="337" cy="463.5" r="8" fill="#0aac23"/>
+<text x="337.0" y="468.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="352.0" y="468.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Does what was meant</text>
+<circle cx="537" cy="463.5" r="8" fill="#dc3c3d"/>
+<text x="537.0" y="468.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✕</text>
+<text x="552.0" y="468.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Wrong, says nothing</text>
+<circle cx="737" cy="463.5" r="8" fill="#dc3c3d"/>
+<text x="737.0" y="468.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✕</text>
+<text x="752.0" y="468.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Wrong, says nothing</text>
+<line x1="20.0" y1="505.0" x2="910.0" y2="505.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="498.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">A type mistake in a branch that does not run</text>
+<circle cx="337" cy="493.5" r="8" fill="#0aac23"/>
+<text x="337.0" y="498.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="352.0" y="498.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<circle cx="537" cy="493.5" r="8" fill="#fbb315"/>
+<text x="537.0" y="498.0" fill="#191919" text-anchor="middle" font-size="11" font-weight="700">!</text>
+<text x="552.0" y="498.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Warning, still runs</text>
+<circle cx="737" cy="493.5" r="8" fill="#fbb315"/>
+<text x="737.0" y="498.0" fill="#191919" text-anchor="middle" font-size="11" font-weight="700">!</text>
+<text x="752.0" y="498.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Mistake stays hidden</text>
+<line x1="20.0" y1="535.0" x2="910.0" y2="535.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="528.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">A function that calls itself for ever</text>
+<circle cx="337" cy="523.5" r="8" fill="#257de0"/>
+<text x="337.0" y="528.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="352.0" y="528.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<circle cx="537" cy="523.5" r="8" fill="#fbb315"/>
+<text x="537.0" y="528.0" fill="#191919" text-anchor="middle" font-size="11" font-weight="700">!</text>
+<text x="552.0" y="528.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Warning, still runs</text>
+<circle cx="737" cy="523.5" r="8" fill="#257de0"/>
+<text x="737.0" y="528.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="752.0" y="528.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+<line x1="20.0" y1="565.0" x2="910.0" y2="565.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="558.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">A call with an argument missing</text>
+<circle cx="337" cy="553.5" r="8" fill="#0aac23"/>
+<text x="337.0" y="558.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="352.0" y="558.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<circle cx="537" cy="553.5" r="8" fill="#0aac23"/>
+<text x="537.0" y="558.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">✓</text>
+<text x="552.0" y="558.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Refused before it runs</text>
+<circle cx="737" cy="553.5" r="8" fill="#257de0"/>
+<text x="737.0" y="558.0" fill="#ffffff" text-anchor="middle" font-size="11" font-weight="700">■</text>
+<text x="752.0" y="558.0" fill="#191919" text-anchor="start" font-size="13" font-weight="400">Stops with a message</text>
+</svg>

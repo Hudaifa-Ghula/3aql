@@ -155,7 +155,7 @@ def against_c(rows, used):
     rows = sorted(rows, key=lambda row: -row["to_c"])
     left, right, top, step = 300, 830, 96, 28
     bottom = top + step * len(rows)
-    marks = [value for value in (0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512)]
+    marks = [value for value in (0.03125, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512)]
     low = max(value for value in marks if value <= min(row["to_c"] for row in rows) * 0.7)
     high = min(value for value in marks if value >= max(row["to_c"] for row in rows))
     at = lambda ratio: left + math.log(ratio / low) / math.log(high / low) * (right - left)

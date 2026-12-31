@@ -255,6 +255,12 @@ def environment(aql, before, compiler, rounds):
         names = re.findall(r"model name\s*: (.*)", Path("/proc/cpuinfo").read_text())
         processor = names[0] if names else processor
         memory = int(re.search(r"MemTotal:\s*(\d+)", Path("/proc/meminfo").read_text())[1]) // 1024
+    if WINDOWS:
+        import winreg
+
+        # `platform` gives only the family and model there.
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+            processor = winreg.QueryValueEx(key, "ProcessorNameString")[0].strip()
     return {
         "date": time.strftime("%Y-%m-%d"),
         "system": platform.platform(),

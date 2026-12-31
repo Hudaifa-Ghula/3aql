@@ -2,7 +2,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { LanguageClient } from "vscode-languageclient/node";
 
-import { rightToLeft, terminalRightToLeft } from "./direction";
+import { fromTheRight, rightToLeft, terminalRightToLeft } from "./direction";
 import { discovery } from "./discovery";
 import { indentBlocks } from "./indentation";
 import { environment, findAql, findCompiler, type Problem, type Settings } from "./tools";
@@ -107,12 +107,12 @@ async function start(): Promise<void> {
 /** Saves the file and runs it. */
 async function run(): Promise<void> {
   if (!vscode.workspace.isTrusted) {
-    void vscode.window.showErrorMessage("لا تعمل البرامج قبل الوثوق بهذا المجلد.");
+    void vscode.window.showErrorMessage(fromTheRight("لا تعمل البرامج قبل الوثوق بهذا المجلد."));
     return;
   }
   const document = vscode.window.activeTextEditor?.document;
   if (document?.languageId !== "aql") {
-    void vscode.window.showErrorMessage("افتح ملف aql أولًا.");
+    void vscode.window.showErrorMessage(fromTheRight("افتح ملف aql أولًا."));
     return;
   }
   const file =
@@ -120,11 +120,11 @@ async function run(): Promise<void> {
       ? await vscode.workspace.save(document.uri)
       : document.uri;
   if (file === undefined) {
-    void vscode.window.showErrorMessage("لم يُحفظ الملف، فلم يعمل البرنامج.");
+    void vscode.window.showErrorMessage(fromTheRight("لم يُحفظ الملف، فلم يعمل البرنامج."));
     return;
   }
   if (file.scheme !== "file") {
-    void vscode.window.showErrorMessage("احفظ الملف على هذا الجهاز لتشغيله.");
+    void vscode.window.showErrorMessage(fromTheRight("احفظ الملف على هذا الجهاز لتشغيله."));
     return;
   }
   const chosen = settings();
@@ -182,7 +182,7 @@ async function explain(problem: Problem): Promise<void> {
   const choose = "اختر البرنامج";
   const open = "افتح الإعداد";
   const setting = problem.missing === "aql" ? "path" : "compiler";
-  const answer = await vscode.window.showErrorMessage(problem.message, choose, open);
+  const answer = await vscode.window.showErrorMessage(fromTheRight(problem.message), choose, open);
   if (answer === open) {
     await vscode.commands.executeCommand("workbench.action.openSettings", `aql.${setting}`);
   } else if (answer === choose) {

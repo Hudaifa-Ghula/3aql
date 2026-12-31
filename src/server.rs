@@ -323,7 +323,7 @@ impl Server<'_> {
         };
         Some(format!(
             "{{\"contents\":{{\"kind\":\"plaintext\",\"value\":{}}},\"range\":{}}}",
-            string(&text),
+            string(&from_the_right(&text)),
             range(span, source)
         ))
     }
@@ -446,6 +446,17 @@ fn problem(message: String) -> String {
     format!("{{\"problem\":{}}}", string(&message))
 }
 
+/// Editors lay their boxes and lists out from left to right, which turns a
+/// sentence around at every Latin name and moves its last sign to the front.
+/// The marks make each line read from the right, wherever it is shown.
+fn from_the_right(text: &str) -> String {
+    let lines: Vec<_> = text
+        .lines()
+        .map(|line| format!("\u{2067}{line}\u{2069}"))
+        .collect();
+    lines.join("\n")
+}
+
 fn shown(diagnostic: &Diagnostic, uri: &str, source: &SourceFile) -> String {
     let mut message = diagnostic.message.clone();
     if let Some(hint) = &diagnostic.hint {
@@ -460,14 +471,14 @@ fn shown(diagnostic: &Diagnostic, uri: &str, source: &SourceFile) -> String {
             ",\"relatedInformation\":[{{\"location\":{{\"uri\":{},\"range\":{}}},\"message\":{}}}]",
             string(uri),
             range(related.span, source),
-            string(&related.message)
+            string(&from_the_right(&related.message))
         )
         });
     format!(
         "{{\"range\":{},\"severity\":1,\"code\":{},\"source\":\"aql\",\"message\":{}{related}}}",
         range(diagnostic.span.unwrap_or(Span::new(0, 0)), source),
         string(diagnostic.code),
-        string(&message)
+        string(&from_the_right(&message))
     )
 }
 

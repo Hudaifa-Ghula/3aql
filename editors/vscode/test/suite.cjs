@@ -29,7 +29,7 @@ const tests = {
       const checked = spawnSync(aql, ["check", "--json", document.fileName]);
       const [expected] = JSON.parse(checked.stdout.toString("utf8"));
       assert.equal(error.code, expected.code);
-      assert.equal(error.message, `${expected.message}\n${expected.hint}`);
+      assert.equal(error.message, `\u2067${expected.message}\u2069\n\u2067${expected.hint}\u2069`);
       assert.equal(error.range.start.line + 1, expected.range.start.line);
       // The emoji is two units in the editor and one character for people.
       assert.equal(error.range.start.character, expected.range.start.column);
@@ -277,8 +277,8 @@ const tests = {
       assert.equal(document.getText(hover.range), part);
       return hover.contents[0].value.replaceAll("&nbsp;", " ");
     };
-    assert.match(await explained("student)", "student"), /^متغير student: طالب$/);
-    assert.match(await explained("اسم.student", "اسم"), /خاصية في الصنف «طالب»/);
+    assert.match(await explained("student)", "student"), /^\u2067متغير student: طالب\u2069$/);
+    assert.match(await explained("اسم.student", "اسم"), /\u2067خاصية في الصنف «طالب»\u2069$/);
     // Saved, opened again and broken: the same places are found.
     await document.save();
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
@@ -400,6 +400,15 @@ const tests = {
     assert.equal((await findCompiler(compiler, none)).missing, "aql");
     const chosen = vscode.workspace.getConfiguration("aql").get("compiler");
     assert.equal(await findCompiler(aql, { aql, compiler: chosen }), undefined);
+  },
+
+  async "keeps the order of a line with Latin names and numbers"() {
+    await open("ترتيب.aql", 'ثابت teacher = معلم("سلمى"، 900)\n');
+    const parts = ["ثابت", "teacher", "=", "معلم", "سلمى", "900"];
+    await until(async () => {
+      const places = await inWorkbench(placesOf, parts);
+      return places?.every((place, index) => index === 0 || place < places[index - 1]);
+    });
   },
 
   async "lays out whole files from right to left"() {
@@ -732,6 +741,14 @@ async function inWorkbench(read, ...values) {
 function tabIcon() {
   const label = document.querySelector(".tab.active .monaco-icon-label");
   return label && getComputedStyle(label, "::before").backgroundImage;
+}
+
+/** The left side of each of these parts of the first line. Runs in the page. */
+function placesOf(parts) {
+  const line = document.querySelector('.editor-group-container.active [data-mode-id="aql"] .view-line');
+  const spans = [...(line?.querySelectorAll(":scope > span > span") ?? [])];
+  const found = parts.map((part) => spans.find((span) => span.textContent.trim() === part));
+  return found.includes(undefined) ? undefined : found.map((span) => span.getBoundingClientRect().left);
 }
 
 /** Where the text of each row of the terminal is. Runs in the page. */

@@ -4,6 +4,8 @@
 import * as vscode from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 
+import { fromTheRight } from "./direction";
+
 interface Range {
   start: vscode.Position;
   end: vscode.Position;
@@ -26,7 +28,7 @@ type Parts = Answer<{
 const CHANGED = "تغيّر الملف أثناء الاختيار، فلم يُكتب شيء. أعد المحاولة.";
 const PREVIEW = "aql-preview";
 
-const say = (message: string) => void vscode.window.showInformationMessage(message);
+const say = (message: string) => void vscode.window.showInformationMessage(fromTheRight(message));
 
 export function discovery(client: () => LanguageClient | undefined): vscode.Disposable {
   const previews = new Map<string, string>();
@@ -73,10 +75,10 @@ export function discovery(client: () => LanguageClient | undefined): vscode.Disp
         label: name,
         // Without the colon, the two words run into each other from right to left.
         description: `: ${type}`,
-        detail: text,
+        detail: fromTheRight(text),
         text,
       })),
-      { title: "اختر خاصية", placeHolder: `خصائص ${document.getText(range)}` },
+      { title: "اختر خاصية", placeHolder: fromTheRight(`خصائص ${document.getText(range)}`) },
     );
     if (chosen === undefined) {
       return;
@@ -118,11 +120,13 @@ export function discovery(client: () => LanguageClient | undefined): vscode.Disp
         label: `${words[kind]}: ${name}`,
         picked: selected,
         index,
-        ...(kind === "object" && { detail: "بقيم بسيطة. غيّرها إذا كان «تعديل» في الصنف لا يقبلها." }),
+        ...(kind === "object" && {
+          detail: fromTheRight("بقيم بسيطة. غيّرها إذا كان «تعديل» في الصنف لا يقبلها."),
+        }),
       })),
       {
-        title: `أجزاء الصنف ${found.class}`,
-        placeHolder: "حدد ما تريد كتابته. ترى معاينة قبل أن يتغير الملف.",
+        title: fromTheRight(`أجزاء الصنف ${found.class}`),
+        placeHolder: fromTheRight("حدد ما تريد كتابته. ترى معاينة قبل أن يتغير الملف."),
         canPickMany: true,
         ignoreFocusOut: true,
       },

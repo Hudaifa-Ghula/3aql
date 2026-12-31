@@ -16,7 +16,11 @@ import * as vscode from "vscode";
  *
  *  VS Code believes that lines start at the left, and takes a click further from
  *  there than the line is long for a click after its end. The span that it
- *  measures is therefore as wide as the line, or the mouse could select nothing. */
+ *  measures is therefore as wide as the line, or the mouse could select nothing.
+ *
+ *  It also sets every Arabic word apart from the rest of the line. A Latin name
+ *  and a number later on the line then count as neighbours, and everything from
+ *  one to the other turns around: `teacher = معلم("سلمى"، 900)`. */
 const RULE = `none;
   [data-mode-id="aql"]:not(&) {
     .editor-scrollable { container-type: inline-size; }
@@ -25,6 +29,7 @@ const RULE = `none;
       width: 100cqw;
       padding-right: 16px;
       > span { display: inline-block; width: 100%; }
+      > span > span { unicode-bidi: normal !important; }
     }
   }`;
 
@@ -42,6 +47,13 @@ const TERMINAL_RULE = `none;
     > div { unicode-bidi: plaintext; text-align: start; }
     span { display: inline !important; letter-spacing: 0 !important; }
   }`;
+
+/** VS Code lays its messages and lists out from left to right, which turns a
+ *  sentence around at every Latin name and moves its last sign to the front.
+ *  The marks make it read from the right. `aql lsp` does the same with errors. */
+export function fromTheRight(text: string): string {
+  return `\u2067${text}\u2069`;
+}
 
 export function rightToLeft(): vscode.Disposable {
   return whileEnabled("rightToLeft", show);

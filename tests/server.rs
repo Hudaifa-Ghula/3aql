@@ -479,7 +479,7 @@ fn answers_the_extension() {
     let answer = editor.request("textDocument/hover", &position);
     assert_eq!(
         path(&answer, "result.contents.value").as_str(),
-        Some("متغير س: أ")
+        Some("\u{2067}متغير س: أ\u{2069}")
     );
     assert_eq!(
         path(&answer, "result.range.end.character").as_index(),

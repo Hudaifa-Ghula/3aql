@@ -370,6 +370,15 @@ static void aql_find_stack_limit(void)
     volatile char here = 0;
     struct rlimit limit;
     uintptr_t size = 0x800000;
+#if defined(__linux__)
+    /* The stack of the first thread grows up to this limit, so raising it here
+     * is enough. Programs on Windows get the same 64 MB from the linker. */
+    const rlim_t wanted = 0x4000000;
+    if (getrlimit(RLIMIT_STACK, &limit) == 0 && limit.rlim_cur < wanted) {
+        limit.rlim_cur = limit.rlim_max < wanted ? limit.rlim_max : wanted;
+        (void)setrlimit(RLIMIT_STACK, &limit);
+    }
+#endif
     if (getrlimit(RLIMIT_STACK, &limit) == 0 && limit.rlim_cur != RLIM_INFINITY) {
         size = (uintptr_t)limit.rlim_cur;
     }
@@ -1414,8 +1423,9 @@ static int aql_read_decimal(aql_text prompt, double *result)
 static int aql_read_choice(aql_text prompt, aql_choice *result)
 {
     aql_text line;
-    int64_t integer;
-    double decimal;
+    /* Both are always set before use, but GCC 13 warns that they may not be. */
+    int64_t integer = 0;
+    double decimal = 0.0;
     int failure = aql_read_text(prompt, &line);
     if (failure != AQL_OK) {
         return failure;

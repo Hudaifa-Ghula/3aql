@@ -84,12 +84,28 @@ fn class_words(program: &Program, offset: usize) -> &'static [&'static str] {
         .filter(|block| block.span.start <= offset && offset <= block.span.end)
         .min_by_key(|block| block.span.end - block.span.start);
     match innermost.map(|block| block.keyword) {
+        Some(Keyword::Class) if after_plain_property(program, offset) => {
+            &["خاص", "عام", "ثابت", "قراءة", "تعديل", "انهاء", "صنف"]
+        }
         Some(Keyword::Class) => &["خاص", "عام", "ثابت", "انهاء", "صنف"],
         Some(Keyword::Property) => &["قراءة", "تعديل", "انهاء", "خاصية"],
         Some(Keyword::Getter) => &["قراءة"],
         Some(Keyword::Setter) => &["تعديل"],
         _ => &[],
     }
+}
+
+/// True after a property that has no accessor, where its first can begin.
+fn after_plain_property(program: &Program, offset: usize) -> bool {
+    let classes = program.statements.iter().map(|class| match &class.kind {
+        StatementKind::Class { properties, .. } => &properties[..],
+        _ => &[],
+    });
+    classes
+        .flatten()
+        .filter(|property| property.annotation.span.end < offset)
+        .max_by_key(|property| property.name.span.start)
+        .is_some_and(|last| last.getter.is_none() && last.setter.is_none())
 }
 
 fn types() -> impl Iterator<Item = Symbol> {

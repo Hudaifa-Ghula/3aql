@@ -389,17 +389,17 @@ impl<'a> Checker<'a> {
         let mut root = target;
         let mut written = Vec::new();
         loop {
+            if let Some(error) = self.reversed(root) {
+                self.report(error);
+                self.expression(value);
+                return None;
+            }
             root = match &root.kind {
                 ast::ExprKind::Index { list, .. } => {
                     written.push(root);
                     list
                 }
-                ast::ExprKind::Property { name, object } => {
-                    if let Some(error) = self.reversed(name, object, root.span) {
-                        self.report(error);
-                        self.expression(value);
-                        return None;
-                    }
+                ast::ExprKind::Property { object, .. } => {
                     written.push(root);
                     object
                 }

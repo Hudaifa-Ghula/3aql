@@ -81,12 +81,16 @@ impl Checker<'_> {
             }
             Syntax::List(items) => return self.list(items, span),
             Syntax::Index { list, index } => {
+                if let Some(error) = self.reversed(expr) {
+                    self.report(error);
+                    return unknown(span);
+                }
                 let list = self.expression(list);
                 let index = self.integer_value(index, "رقم العنصر");
                 return self.index(list, index, span);
             }
             Syntax::Property { name, object } => {
-                if let Some(error) = self.reversed(name, object, span) {
+                if let Some(error) = self.reversed(expr) {
                     self.report(error);
                     return unknown(span);
                 }

@@ -406,6 +406,24 @@ fn completes_classes() {
         expected.sort();
         assert_eq!(offered, expected, "{at}");
     }
+    // The first accessor of a property, and not of one that has them.
+    for (start, expected) in [
+        ("س: عدد\n", true),
+        ("س: عدد\nص: نص\n\n", true),
+        ("", false),
+        ("س: عدد\nقراءة\nناتج 1\nانهاء قراءة\nانهاء خاصية\n", false),
+    ] {
+        for line in ["قر|", "|"] {
+            let offered = editor.completions(&format!("صنف حساب\n{start}{line}\nانهاء صنف"));
+            for word in ["قراءة", "تعديل"] {
+                assert_eq!(
+                    offered.contains(&word.to_string()),
+                    expected,
+                    "{start}{line}"
+                );
+            }
+        }
+    }
     // Unfinished classes too.
     let offered = editor.completions("صنف حساب\n  |");
     assert!(offered.contains(&"خاص".to_string()), "{offered:?}");

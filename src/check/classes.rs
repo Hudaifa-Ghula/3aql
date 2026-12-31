@@ -203,31 +203,70 @@ impl<'a> Checker<'a> {
         });
     }
 
-    /// `اسم.الطالب` written as `الطالب.اسم`, the order of other languages.
-    pub(super) fn reversed(
-        &self,
-        name: &ast::Name,
-        object: &ast::Expr,
-        span: Span,
-    ) -> Option<Diagnostic> {
-        let ast::ExprKind::Name(last) = &object.kind else {
+    /// `اسم.مقرر.الطالب` written as `الطالب.مقرر.اسم`, the order of other
+    /// languages.
+    pub(super) fn reversed(&self, path: &ast::Expr) -> Option<Diagnostic> {
+        // The names as they are written, each with its indexes.
+        let mut names: Vec<(&str, Vec<&ast::Expr>)> = Vec::new();
+        let mut next = path;
+        loop {
+            let mut indexes = Vec::new();
+            while let ast::ExprKind::Index { list, index } = &next.kind {
+                indexes.insert(0, &**index);
+                next = list;
+            }
+            match &next.kind {
+                ast::ExprKind::Property { name, object } => {
+                    names.push((&name.text, indexes));
+                    next = object;
+                }
+                ast::ExprKind::Name(name) => {
+                    names.push((name, indexes));
+                    break;
+                }
+                _ => return None,
+            }
+        }
+        let [(owner, _), .., (last, _)] = names[..] else {
             return None;
         };
-        let owner = self.find(&name.text)?;
-        let ty = self.program.variables[owner.variable.0].ty.present();
-        let Type::Class(class, _) = ty else {
-            return None;
-        };
-        let mut properties = self.classes[*class].properties.iter();
-        let is_property = properties.any(|property| property.syntax.name.text == *last);
-        if self.find(last).is_some() || !is_property {
+        if self.find(last).is_some() {
             return None;
         }
-        Some(
-            Diagnostic::error("E6001", span, "تُكتب الخاصية أولًا ثم صاحبها.")
-                .with_hint(format!("اكتب: {}.{}", excerpt(last), excerpt(&name.text)))
-                .with_replacement(span, format!("{last}.{}", name.text)),
-        )
+        let mut ty = &self.program.variables[self.find(owner)?.variable.0].ty;
+        for (position, (name, indexes)) in names.iter().enumerate() {
+            if position > 0 {
+                let Type::Class(class, _) = ty.present() else {
+                    return None;
+                };
+                let mut properties = self.classes[*class].properties.iter();
+                ty = &properties
+                    .find(|property| property.syntax.name.text == *name)?
+                    .ty;
+            }
+            for _ in indexes {
+                let Type::List(element) = ty.present() else {
+                    return None;
+                };
+                ty = element;
+            }
+        }
+        let shown = names.iter().rev().map(|(name, indexes)| {
+            let indexes = indexes.iter().map(|index| match &index.kind {
+                ast::ExprKind::Integer(digits) => format!("[{digits}]"),
+                _ => "[...]".to_string(),
+            });
+            excerpt(name) + &indexes.collect::<String>()
+        });
+        let shown = shown.collect::<Vec<_>>().join(".");
+        let error = Diagnostic::error("E6001", path.span, "تُكتب الخاصية أولًا ثم صاحبها.")
+            .with_hint(format!("اكتب: {shown}"));
+        // An index is not repeated as it was written.
+        if names.iter().any(|(_, indexes)| !indexes.is_empty()) {
+            return Some(error);
+        }
+        let names: Vec<&str> = names.iter().rev().map(|(name, _)| *name).collect();
+        Some(error.with_replacement(path.span, names.join(".")))
     }
 
     /// Finds a property that can be used here, and reports why it cannot.

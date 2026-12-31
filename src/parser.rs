@@ -1256,7 +1256,24 @@ impl<'a> Parser<'a> {
         };
         let by_reference = self.eat_keyword(Keyword::Reference);
         let value = if by_reference {
-            name_value(self.name("اسم متغير بعد «مرجع»")?)
+            let name = self.name("اسم متغير بعد «مرجع»")?;
+            let token = self.peek();
+            let inside = match token.kind {
+                TokenKind::Dot => "خاصية",
+                TokenKind::LeftBracket => "عنصرًا في قائمة",
+                _ => "",
+            };
+            if !inside.is_empty() {
+                let error = Diagnostic::error(
+                    "E3001",
+                    token.span,
+                    format!("«مرجع» تأخذ متغيرًا كاملًا، لا {inside}."),
+                );
+                return Err(self.report(error.with_hint(
+                    "انسخ القيمة إلى متغير، ومرره بـ«مرجع»، ثم ضع المتغير في مكان القيمة.",
+                )));
+            }
+            name_value(name)
         } else {
             self.expression()?
         };

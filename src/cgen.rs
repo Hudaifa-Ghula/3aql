@@ -123,7 +123,7 @@ pub fn emit(program: &Program, source: &SourceFile) -> String {
     };
     for index in 0..program.functions.len() {
         let header = emitter.function_header(index);
-        emitter.line(&format!("static {header};"));
+        emitter.line(&format!("static AQL_FUNCTION {header};"));
     }
     for (index, function) in program.functions.iter().enumerate() {
         emitter.function(index, function);

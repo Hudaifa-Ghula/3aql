@@ -1,7 +1,7 @@
 """Compares 3aql with CPython and hand-written C on the programs in programs/.
 
     cargo build --release
-    python benchmarks/run.py                     every program, about 10 minutes
+    python benchmarks/run.py                     every program, about 12 minutes
     python benchmarks/run.py --only list,sort    some of them
     python benchmarks/run.py --quick             small and few runs, to try it out
 
@@ -52,8 +52,12 @@ SIZES = {
 }
 # These read 1000 numbers after `n`.
 WITH_NUMBERS = {"parse_once", "parse_always"}
-# The flags `aql build` uses, so both C programs are built the same way.
-FLAGS = ["-std=c11", "-O2", "-fno-optimize-sibling-calls"]
+# Lengths for sorting, with about as many elements in all as `sort` has.
+LENGTHS = {1000: 120, 4000: 30, 16000: 8}
+# The flags `aql build` uses. 3aql needs the last one, to notice a function that
+# calls itself for ever. C is also built without it, as people who write C do.
+PLAIN = ["-std=c11", "-O2"]
+FLAGS = [*PLAIN, "-fno-optimize-sibling-calls"]
 LINK = ["-lm"] + (["-Wl,--stack,67108864"] if WINDOWS else [])
 
 
@@ -61,15 +65,17 @@ def main():
     options = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     options.add_argument("--only", help="programs, with commas between them")
     options.add_argument("--rounds", type=int, default=12, help="measured runs of each program (12)")
-    options.add_argument("--languages", default="aql,c,python,builtin")
+    options.add_argument("--languages", default="aql,c,c_plain,python,builtin")
     options.add_argument("--quick", action="store_true", help="a tenth of the work, 3 runs")
     options.add_argument("--note", help="something to know about this computer")
     options.add_argument("--aql", default=os.environ.get("AQL"), help="another aql program")
+    options.add_argument("--before", help="an older aql program, to see what became slower")
     options.add_argument("--out", type=Path, default=HERE / "results" / "local.json")
     options = options.parse_args()
     chosen = options.only.split(",") if options.only else list(SIZES)
     languages = options.languages.split(",")
     rounds = 3 if options.quick else options.rounds
+    before = options.before and shutil.which(options.before)
 
     name = "aql.exe" if WINDOWS else "aql"
     aql = options.aql or HERE.parent / "target" / "release" / name
@@ -80,7 +86,7 @@ def main():
         # One processor for all, so no run moves between two.
         os.sched_setaffinity(0, {max(os.sched_getaffinity(0))})
 
-    results = {"environment": environment(aql, compiler, rounds), "programs": {}}
+    results = {"environment": environment(aql, before, compiler, rounds), "programs": {}}
     if options.note:
         results["environment"]["note"] = options.note
     with tempfile.TemporaryDirectory(prefix="aql-benchmark-") as folder:
@@ -92,28 +98,44 @@ def main():
         for program in chosen:
             size = SIZES[program] // (10 if options.quick and program not in ("recursion", "calls") else 1)
             print(f"{program}: ", end="", flush=True)
-            result = measure(program, size, languages, rounds, work, launch, aql, compiler)
+            result = measure(program, size, languages, rounds, work, launch, aql, compiler, before)
             results["programs"][program] = result
             medians = ((key, statistics.median(runs["full_ms"])) for key, runs in result["runs"].items())
             print(", ".join(f"{key} {median:.1f} ms" for key, median in medians), flush=True)
+        if "sort" in chosen and {"aql", "c", "builtin"} <= set(languages):
+            results["sort_lengths"] = {}
+            for length, repeats in LENGTHS.items():
+                repeats = max(1, repeats // (10 if options.quick else 1))
+                write_sort(length, work)
+                runs = measure("sort", repeats, ["aql", "c", "builtin"], rounds, work, launch, aql, compiler, None, work)
+                results["sort_lengths"][length] = {"n": repeats, "runs": runs["runs"]}
+                print(f"sort, {length} elements: done", flush=True)
     options.out.parent.mkdir(parents=True, exist_ok=True)
     options.out.write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
     print(f"Written to {options.out}")
 
 
-def measure(program, size, languages, rounds, work, launch, aql, compiler):
+def measure(program, size, languages, rounds, work, launch, aql, compiler, before=None, folder=PROGRAMS):
     commands, builds = {}, {}
     if "aql" in languages:
         exe = work / f"{program}-aql.exe"
-        builds["aql"] = [aql, "build", PROGRAMS / f"{program}.aql", "-o", exe]
+        builds["aql"] = [aql, "build", folder / f"{program}.aql", "-o", exe]
         commands["aql"] = [exe]
+    if before and subprocess.run([before, "check", folder / f"{program}.aql"], capture_output=True).returncode == 0:
+        exe = work / f"{program}-before.exe"
+        builds["before"] = [before, "build", folder / f"{program}.aql", "-o", exe]
+        commands["before"] = [exe]
     if "c" in languages:
         exe = work / f"{program}-c.exe"
-        builds["c"] = [compiler, *FLAGS, "-o", exe, PROGRAMS / f"{program}.c", *LINK]
+        builds["c"] = [compiler, *FLAGS, "-o", exe, folder / f"{program}.c", *LINK]
         commands["c"] = [exe]
+    if "c_plain" in languages:
+        exe = work / f"{program}-plain.exe"
+        builds["c_plain"] = [compiler, *PLAIN, "-o", exe, folder / f"{program}.c", *LINK]
+        commands["c_plain"] = [exe]
     if "python" in languages:
-        commands["python"] = [sys.executable, PROGRAMS / f"{program}.py"]
-    builtin = PROGRAMS / f"{program}.builtin.py"
+        commands["python"] = [sys.executable, folder / f"{program}.py"]
+    builtin = folder / f"{program}.builtin.py"
     if "builtin" in languages and builtin.exists():
         commands["builtin"] = [sys.executable, builtin]
 
@@ -150,8 +172,19 @@ def measure(program, size, languages, rounds, work, launch, aql, compiler):
                         runs[key]["memory_kb"] = max(runs[key]["memory_kb"], memory)
     result = {"n": size, "build_ms": build_ms, "runs": runs}
     if "aql" in languages:
-        result["copies"] = copies(program, inputs["full"], work, aql, compiler)
+        result["copies"] = copies(folder / f"{program}.aql", inputs["full"], work, aql, compiler)
     return result
+
+
+def write_sort(length, folder):
+    """Writes the sorting programs for lists of another length."""
+    for name in ("sort.aql", "sort.c", "sort.builtin.py"):
+        text = (PROGRAMS / name).read_text(encoding="utf-8")
+        text = re.sub(r"\[0(، 0)+\]", "[" + "، ".join(["0"] * length) + "]", text)
+        # `% 1000` is the range of the values and stays.
+        for old, new in (("1000", length), ("999", length - 1), ("500", length // 2)):
+            text = re.sub(rf"(?<!% )\b{old}\b", str(new), text)
+        (folder / name).write_text(text, encoding="utf-8")
 
 
 def run(command, given, work, launch):
@@ -192,10 +225,10 @@ def windows_memory(child):
     return counters.peak // 1024 if found else 0
 
 
-def copies(program, given, work, aql, compiler):
+def copies(program_file, given, work, aql, compiler):
     """Lists and elements copied by 3aql, from a build that counts them."""
     source, exe = work / "counted.c", work / "counted.exe"
-    command = [aql, "build", PROGRAMS / f"{program}.aql", "--emit-c"]
+    command = [aql, "build", program_file, "--emit-c"]
     source.write_bytes(subprocess.run(command, check=True, stdout=subprocess.PIPE).stdout)
     subprocess.run([compiler, *FLAGS, "-DAQL_COUNT_MEMORY", "-o", exe, source, *LINK], check=True)
     with open(given, "rb") as stdin:
@@ -212,7 +245,7 @@ def random_numbers():
     return numbers
 
 
-def environment(aql, compiler, rounds):
+def environment(aql, before, compiler, rounds):
     def first_line(*command):
         return subprocess.run(command, capture_output=True, text=True, encoding="utf-8").stdout.split("\n")[0]
 
@@ -229,6 +262,7 @@ def environment(aql, compiler, rounds):
         "processors": os.cpu_count(),
         "memory_mb": memory,
         "aql": first_line(aql, "--version"),
+        "before": first_line(before, "--version") if before else None,
         "compiler": first_line(compiler, "--version"),
         "flags": " ".join(FLAGS + LINK),
         "python": f"{platform.python_implementation()} {platform.python_version()}",

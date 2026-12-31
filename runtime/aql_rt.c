@@ -1,6 +1,15 @@
 /* 3aql runtime. The generated program defines the aql_text_* messages,
  * aql_source and aql_places before this file. */
 
+/* Functions of the program begin at a multiple of 64. Otherwise a change
+ * anywhere in this file moves them, and a function that calls itself can become
+ * 14% slower with the same instructions. */
+#if defined(__GNUC__)
+#define AQL_FUNCTION __attribute__((aligned(64)))
+#else
+#define AQL_FUNCTION
+#endif
+
 /* Writing bytes */
 
 static _Noreturn void aql_stop(void)

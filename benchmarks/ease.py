@@ -5,7 +5,9 @@ there is to write. Nothing here measures how easy people find a language.
 
 Every program in mistakes/ holds one mistake, written the natural way in each
 language. It is built and run, and what happens is written down by the rules in
-`outcome`. C is built with -Wall -Wextra, which a beginner has to know about.
+`outcome`. C is built with
+-O2 as for the speed test, and with -Wall -Wextra, which a beginner has to know
+about.
 """
 
 import json
@@ -35,6 +37,7 @@ MEANT = {
     "not_closed": ("A bracket or block that is not closed", None),
     "same_text": ("Compares two texts with ==", "متفقان"),
     "copied_list": ("Changes a copy of a list", "1"),
+    "changed_parameter": ("A function changes the list it is given", "0"),
     "hidden_branch": ("A type mistake in a branch that does not run", None),
     "endless_calls": ("A function that calls itself for ever", None),
     "missing_argument": ("A call with an argument missing", None),
@@ -43,9 +46,11 @@ INPUT = {"wrong_input": "عشرون\n", "same_text": "نعم\n"}
 
 PARSE = "import sys; compile(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1], 'exec')"
 
+TIMEOUT = "timeout"
 BEFORE = "refused before it runs"
 WARNED = "warning, and it still runs"
 STOPPED = "stops with a message"
+ENDLESS = "never ends, no word about it"
 CRASHED = "crashes without an explanation"
 WRONG = "wrong or missing answer, no word about it"
 HIDDEN = "works, and the mistake stays hidden"
@@ -57,6 +62,8 @@ def outcome(name, built, ran):
         return BEFORE
     if built.stderr.strip():
         return WARNED
+    if ran.returncode == TIMEOUT:
+        return ENDLESS
     if ran.returncode != 0:
         return STOPPED if ran.stderr.strip() else CRASHED
     if name == "hidden_branch":
@@ -79,7 +86,7 @@ def main():
             row = {}
             for language, build, start in (
                 ("aql", [aql, "build", "-o", program], [program]),
-                ("c", [compiler, "-std=c11", "-Wall", "-Wextra", "-o", program], [program]),
+                ("c", [compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-o", program], [program]),
                 ("python", [sys.executable, "-c", PARSE], None),
             ):
                 source = MISTAKES / f"{name}.{'py' if language == 'python' else language}"
@@ -105,7 +112,10 @@ def main():
 
 
 def call(command, given=""):
-    return subprocess.run(command, input=given, capture_output=True, encoding="utf-8", errors="replace")
+    try:
+        return subprocess.run(command, input=given, capture_output=True, encoding="utf-8", errors="replace", timeout=10)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(command, TIMEOUT, "", "")
 
 
 def sizes():
@@ -118,10 +128,10 @@ def sizes():
         for language, suffix in (("aql", ".aql"), ("c", ".c"), ("python", ".py")):
             text = source.with_suffix(suffix).read_text(encoding="utf-8")
             text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
-            # A list of a thousand zeros counts as one value.
-            text = re.sub(r"\[(\w+|\"\")(، \1){99,}\]", "zeros", text)
+            # A list of a thousand equal values also counts as one word.
+            short = re.sub(r"\[(\w+|\"\")(، \1){99,}\]", "zeros", text)
             lines = [line for line in text.splitlines() if line.strip()]
-            row[language] = {"lines": len(lines), "words": len(word.findall(text))}
+            row[language] = {"lines": len(lines), "words": len(word.findall(short)), "all_words": len(word.findall(text))}
         found[source.stem] = row
     return found
 

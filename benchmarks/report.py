@@ -125,7 +125,7 @@ def speed(rows, used):
     rows = sorted(rows, key=lambda row: -row["speedup"])
     left, right, top, step = 300, 800, 112, 28
     bottom = top + step * len(rows)
-    times = [time for row in rows for key, time in row["full"].items() if key != "builtin"]
+    times = [time for row in rows for key, time in row["full"].items() if key in ("aql", "c", "python")]
     low, high = math.floor(math.log10(min(times))), math.ceil(math.log10(max(times)))
     at = lambda time: left + (math.log10(time) - low) / (high - low) * (right - left)
     body = ""
@@ -140,7 +140,7 @@ def speed(rows, used):
     for index, row in enumerate(rows):
         y = top + index * step
         body += text(left - 20, y + 4.5, row["title"], anchor="end")
-        body += line(at(min(row["full"].values())), y, at(row["full"]["python"]), y, "#d0d0d0", 2)
+        body += line(at(min(row["full"]["aql"], row["full"]["c"])), y, at(row["full"]["python"]), y, "#d0d0d0", 2)
         for key, color, name in (("python", ORANGE, "Python"), ("c", AQUA, "C"), ("aql", BLUE, "3aql")):
             time = row["full"][key]
             body += dot(at(time), y, color, f"{row['title']}, {name}: {time:.1f} ms")
@@ -187,6 +187,7 @@ OUTCOMES = {
     "stops with a message": ("■", "Stops with a message", "#257de0"),
     "works, and the mistake stays hidden": ("!", "Mistake stays hidden", "#fbb315"),
     "warning, and it still runs": ("!", "Warning, still runs", "#fbb315"),
+    "never ends, no word about it": ("✕", "Never ends, says nothing", "#dc3c3d"),
     "crashes without an explanation": ("✕", "Crashes, no explanation", "#dc3c3d"),
     "wrong or missing answer, no word about it": ("✕", "Wrong, says nothing", "#dc3c3d"),
 }
@@ -195,7 +196,7 @@ OUTCOMES = {
 def mistakes(found):
     columns, top, step = (330, 530, 730), 104, 30
     body = ""
-    for x, name in zip(columns, ("3aql", "C with -Wall -Wextra", "Python")):
+    for x, name in zip(columns, ("3aql", "C with -O2 -Wall -Wextra", "Python")):
         body += text(x, 80, name, weight=600)
     for index, entry in enumerate(found.values()):
         y = top + index * step
@@ -229,7 +230,7 @@ def tables(stem, results, rows, ease):
     ]
     names = {
         "date": "Date", "system": "System", "processor": "Processor", "processors": "Processors seen",
-        "memory_mb": "Memory (MB)", "aql": "3aql", "compiler": "C compiler, for 3aql and C",
+        "memory_mb": "Memory (MB)", "aql": "3aql", "before": "Older 3aql", "compiler": "C compiler, for 3aql and C",
         "flags": "Flags, for 3aql and C", "python": "Python", "rounds": "Measured runs of each program",
         "warmups": "Runs before them that are not counted", "note": "Note",
     }
@@ -271,6 +272,51 @@ def tables(stem, results, rows, ease):
         ]
         for row in builtin:
             out.append(f"| {row['title']} | {cell(row, 'builtin')} | {number(row['full']['builtin'] / row['full']['aql'])} |")
+    lengths = results.get("sort_lengths")
+    if lengths:
+        out += [
+            "",
+            "Insertion sort gets slower with the square of the length, and Python's `sort` doesn't. About as many elements in all:",
+            "",
+            "| Elements in a list | Insertion sort in 3aql | Insertion sort in C | `sort` in Python |",
+            "|--:|--:|--:|--:|",
+        ]
+        for length, found in lengths.items():
+            times = [statistics.median(found["runs"][key]["full_ms"]) for key in ("aql", "c", "builtin")]
+            out.append(f"| {int(length):,} | " + " | ".join(f"{time:.1f}" for time in times) + " |")
+    if all("c_plain" in row["full"] for row in rows):
+        out += [
+            "",
+            "## C without the flag that 3aql needs",
+            "",
+            "`-fno-optimize-sibling-calls` lets 3aql notice a function that calls itself for ever. People who write C don't use it. "
+            "The C programs with `-O2` alone:",
+            "",
+            "| Program | C | C, `-O2` alone | 3aql ÷ C | 3aql ÷ C, `-O2` alone |",
+            "|---|--:|--:|--:|--:|",
+        ]
+        for row in rows:
+            plain = row["full"]["c_plain"]
+            out.append(
+                f"| {row['title']} | {cell(row, 'c')} | {cell(row, 'c_plain')} | {row['to_c']:.2f} "
+                f"| {row['full']['aql'] / plain:.2f} |"
+            )
+    if used.get("before"):
+        out += [
+            "",
+            f"## Against {used['before']}",
+            "",
+            "The same programs, built by the older version and run in turns with the others.",
+            "",
+            f"| Program | {used['before']} | {used['aql']} | Change |",
+            "|---|--:|--:|--:|",
+        ]
+        for row in rows:
+            if "before" in row["full"]:
+                change = row["full"]["aql"] / row["full"]["before"] - 1
+                out.append(f"| {row['title']} | {cell(row, 'before')} | {cell(row, 'aql')} | {change:+.0%} |")
+            else:
+                out.append(f"| {row['title']} | can't build it | {cell(row, 'aql')} | |")
     out += [
         "",
         "## Work alone",
@@ -311,12 +357,18 @@ def tables(stem, results, rows, ease):
             "",
             "## Length",
             "",
-            f"All {len(ease['size'])} speed programs together. A word is a name, a number, a text or one symbol.",
+            f"All {len(ease['size'])} speed programs together. A word is a name, a number, a text or one symbol. "
+            "3aql can't make a list of a chosen length, so nine of its programs have about 1,000 values written out.",
             "",
             "| | 3aql | C | Python |",
             "|---|--:|--:|--:|",
         ]
-        for what, name in (("lines", "Lines"), ("words", "Words")):
+        names = {
+            "lines": "Lines",
+            "words": "Words, where a list of equal values counts as one",
+            "all_words": "Words, all of them",
+        }
+        for what, name in names.items():
             out.append(f"| {name} | {total('aql', what):,} | {total('c', what):,} | {total('python', what):,} |")
     return "\n".join(out) + "\n"
 

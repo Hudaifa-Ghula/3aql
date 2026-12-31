@@ -9,10 +9,10 @@
     "said": "خطأ [R2001] في index.aql، السطر 4، العمود 24\nلا يوجد عنصر رقمه 3، لأن طول القائمة 3.\nأرقام العناصر تبدأ من 0 وتنتهي قبل الطول بواحد."
    },
    "c": {
-    "outcome": "wrong or missing answer, no word about it",
+    "outcome": "warning, and it still runs",
     "status": 0,
-    "output": "955518192",
-    "said": ""
+    "output": "-2142670352",
+    "said": "index.c: In function ‘main’:\nindex.c:7:24: warning: iteration 3 invokes undefined behavior [-Waggressive-loop-optimizations]\n    7 |         total += grades[i];\n      |                  ~~~~~~^~~\nindex.c:6:23: note: within this loop\n    6 |     for (int i = 0; i <= 3; i++) {\n      |                     ~~^~~~\nindex.c:7:24: warning: array subscript 3 is above array bounds of ‘int[3]’ [-Warray-bound"
    },
    "python": {
     "outcome": "stops with a message",
@@ -74,7 +74,7 @@
    "c": {
     "outcome": "warning, and it still runs",
     "status": 0,
-    "output": "32766",
+    "output": "0",
     "said": "no_value.c: In function ‘main’:\nno_value.c:8:5: warning: ‘grade’ is used uninitialized [-Wuninitialized]\n    8 |     printf(\"%d\\n\", grade);\n      |     ^~~~~~~~~~~~~~~~~~~~~\nno_value.c:4:9: note: ‘grade’ was declared here\n    4 |     int grade;\n      |         ^~~~~"
    },
    "python": {
@@ -116,8 +116,8 @@
    "c": {
     "outcome": "warning, and it still runs",
     "status": 0,
-    "output": "\u0014���d",
-    "said": "text_plus_number.c: In function ‘main’:\ntext_plus_number.c:5:5: warning: ‘__builtin_puts’ reading 1 or more bytes from a region of size 0 [-Wstringop-overread]\n    5 |     printf(\"%s\\n\", \"age: \" + age);\n      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+    "output": "\u0005",
+    "said": "text_plus_number.c: In function ‘main’:\ntext_plus_number.c:5:5: warning: array subscript 20 is outside array bounds of ‘char[6]’ [-Warray-bounds=]\n    5 |     printf(\"%s\\n\", \"age: \" + age);\n      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
    },
    "python": {
     "outcome": "stops with a message",
@@ -135,10 +135,10 @@
     "said": "خطأ [R3001] في wrong_input.aql، السطر 1، العمود 20\n«عشرون» ليس عددًا صحيحًا.\nلمعالجة هذه الحالة دون إيقاف البرنامج أضف بعد القيمة: والا ثم قيمة بديلة."
    },
    "c": {
-    "outcome": "wrong or missing answer, no word about it",
+    "outcome": "warning, and it still runs",
     "status": 0,
     "output": "32768",
-    "said": ""
+    "said": "wrong_input.c: In function ‘main’:\nwrong_input.c:5:5: warning: ignoring return value of ‘scanf’ declared with attribute ‘warn_unused_result’ [-Wunused-result]\n    5 |     scanf(\"%d\", &age);\n      |     ^~~~~~~~~~~~~~~~~"
    },
    "python": {
     "outcome": "stops with a message",
@@ -157,7 +157,7 @@
    },
    "c": {
     "outcome": "crashes without an explanation",
-    "status": -8,
+    "status": -4,
     "output": "",
     "said": ""
    },
@@ -179,7 +179,7 @@
    "c": {
     "outcome": "warning, and it still runs",
     "status": 0,
-    "output": "�\u000f\u001e�UH��\u0014",
+    "output": "(null)",
     "said": "no_result.c: In function ‘describe’:\nno_result.c:7:1: warning: control reaches end of non-void function [-Wreturn-type]\n    7 | }\n      | ^"
    },
    "python": {
@@ -243,7 +243,7 @@
     "outcome": "warning, and it still runs",
     "status": 0,
     "output": "مختلفان",
-    "said": "same_text.c: In function ‘main’:\nsame_text.c:6:14: warning: comparison with string literal results in unspecified behavior [-Waddress]\n    6 |     if (word == \"نعم\") {\n      |              ^~"
+    "said": "same_text.c: In function ‘main’:\nsame_text.c:6:14: warning: comparison with string literal results in unspecified behavior [-Waddress]\n    6 |     if (word == \"نعم\") {\n      |              ^~\nsame_text.c:5:5: warning: ignoring return value of ‘scanf’ declared with attribute ‘warn_unused_result’ [-Wunused-result]\n    5 |     scanf(\"%19s\", word);\n      |     ^~~~~~~~~~~~~~~~~~~"
    },
    "python": {
     "outcome": "does what was meant",
@@ -270,6 +270,27 @@
     "outcome": "wrong or missing answer, no word about it",
     "status": 0,
     "output": "9",
+    "said": ""
+   }
+  },
+  "changed_parameter": {
+   "title": "A function changes the list it is given",
+   "aql": {
+    "outcome": "wrong or missing answer, no word about it",
+    "status": 0,
+    "output": "5",
+    "said": ""
+   },
+   "c": {
+    "outcome": "does what was meant",
+    "status": 0,
+    "output": "0",
+    "said": ""
+   },
+   "python": {
+    "outcome": "does what was meant",
+    "status": 0,
+    "output": "0",
     "said": ""
    }
   },
@@ -304,7 +325,7 @@
    },
    "c": {
     "outcome": "warning, and it still runs",
-    "status": -11,
+    "status": "timeout",
     "output": "",
     "said": "endless_calls.c: In function ‘count’:\nendless_calls.c:3:5: warning: infinite recursion detected [-Winfinite-recursion]\n    3 | int count(int x) {\n      |     ^~~~~\nendless_calls.c:4:12: note: recursive call\n    4 |     return count(x + 1) + 1;\n      |            ^~~~~~~~~~~~"
    },
@@ -341,267 +362,324 @@
   "assign": {
    "aql": {
     "lines": 14,
-    "words": 84
+    "words": 84,
+    "all_words": 2084
    },
    "c": {
     "lines": 22,
-    "words": 156
+    "words": 156,
+    "all_words": 156
    },
    "python": {
     "lines": 14,
-    "words": 95
+    "words": 95,
+    "all_words": 95
    }
   },
   "assign_many": {
    "aql": {
     "lines": 17,
-    "words": 100
+    "words": 100,
+    "all_words": 2100
    },
    "c": {
     "lines": 27,
-    "words": 197
+    "words": 197,
+    "all_words": 197
    },
    "python": {
     "lines": 16,
-    "words": 115
+    "words": 115,
+    "all_words": 115
    }
   },
   "assign_one": {
    "aql": {
     "lines": 15,
-    "words": 90
+    "words": 90,
+    "all_words": 2090
    },
    "c": {
     "lines": 25,
-    "words": 179
+    "words": 179,
+    "all_words": 179
    },
    "python": {
     "lines": 15,
-    "words": 105
+    "words": 105,
+    "all_words": 105
    }
   },
   "calls": {
    "aql": {
     "lines": 8,
-    "words": 86
+    "words": 86,
+    "all_words": 86
    },
    "c": {
     "lines": 16,
-    "words": 128
+    "words": 128,
+    "all_words": 128
    },
    "python": {
     "lines": 8,
-    "words": 84
+    "words": 84,
+    "all_words": 84
    }
   },
   "decimals": {
    "aql": {
     "lines": 19,
-    "words": 130
+    "words": 130,
+    "all_words": 130
    },
    "c": {
     "lines": 27,
-    "words": 197
+    "words": 197,
+    "all_words": 197
    },
    "python": {
     "lines": 18,
-    "words": 126
+    "words": 126,
+    "all_words": 126
    }
   },
   "halving": {
    "aql": {
     "lines": 14,
-    "words": 61
+    "words": 61,
+    "all_words": 61
    },
    "c": {
     "lines": 22,
-    "words": 119
+    "words": 119,
+    "all_words": 119
    },
    "python": {
     "lines": 13,
-    "words": 68
+    "words": 68,
+    "all_words": 68
    }
   },
   "integers": {
    "aql": {
     "lines": 12,
-    "words": 55
+    "words": 55,
+    "all_words": 55
    },
    "c": {
     "lines": 20,
-    "words": 117
+    "words": 117,
+    "all_words": 117
    },
    "python": {
     "lines": 12,
-    "words": 64
+    "words": 64,
+    "all_words": 64
    }
   },
   "list": {
    "aql": {
     "lines": 15,
-    "words": 78
+    "words": 78,
+    "all_words": 2078
    },
    "c": {
     "lines": 23,
-    "words": 157
+    "words": 157,
+    "all_words": 157
    },
    "python": {
     "lines": 14,
-    "words": 90
+    "words": 90,
+    "all_words": 90
    }
   },
   "objects": {
    "aql": {
     "lines": 19,
-    "words": 88
+    "words": 88,
+    "all_words": 88
    },
    "c": {
     "lines": 26,
-    "words": 166
+    "words": 166,
+    "all_words": 166
    },
    "python": {
     "lines": 22,
-    "words": 132
+    "words": 132,
+    "all_words": 132
    }
   },
   "output": {
    "aql": {
     "lines": 4,
-    "words": 22
+    "words": 22,
+    "all_words": 22
    },
    "c": {
     "lines": 12,
-    "words": 70
+    "words": 70,
+    "all_words": 70
    },
    "python": {
     "lines": 5,
-    "words": 34
+    "words": 34,
+    "all_words": 34
    }
   },
   "parameter": {
    "aql": {
     "lines": 16,
-    "words": 107
+    "words": 107,
+    "all_words": 2107
    },
    "c": {
     "lines": 24,
-    "words": 173
+    "words": 173,
+    "all_words": 173
    },
    "python": {
     "lines": 15,
-    "words": 109
+    "words": 109,
+    "all_words": 109
    }
   },
   "parse_always": {
    "aql": {
     "lines": 12,
-    "words": 67
+    "words": 67,
+    "all_words": 2067
    },
    "c": {
     "lines": 23,
-    "words": 162
+    "words": 162,
+    "all_words": 162
    },
    "python": {
     "lines": 9,
-    "words": 66
+    "words": 66,
+    "all_words": 66
    }
   },
   "parse_once": {
    "aql": {
     "lines": 12,
-    "words": 67
+    "words": 67,
+    "all_words": 2067
    },
    "c": {
     "lines": 22,
-    "words": 147
+    "words": 147,
+    "all_words": 147
    },
    "python": {
     "lines": 9,
-    "words": 66
+    "words": 66,
+    "all_words": 66
    }
   },
   "recursion": {
    "aql": {
     "lines": 8,
-    "words": 48
+    "words": 48,
+    "all_words": 48
    },
    "c": {
     "lines": 16,
-    "words": 92
+    "words": 92,
+    "all_words": 92
    },
    "python": {
     "lines": 8,
-    "words": 50
+    "words": 50,
+    "all_words": 50
    }
   },
   "sort": {
    "aql": {
     "lines": 24,
-    "words": 155
+    "words": 155,
+    "all_words": 2155
    },
    "c": {
     "lines": 32,
-    "words": 235
+    "words": 235,
+    "all_words": 235
    },
    "python": {
     "lines": 21,
-    "words": 156
+    "words": 156,
+    "all_words": 156
    }
   },
   "startup": {
    "aql": {
     "lines": 1,
-    "words": 4
+    "words": 4,
+    "all_words": 4
    },
    "c": {
     "lines": 5,
-    "words": 22
+    "words": 22,
+    "all_words": 22
    },
    "python": {
     "lines": 1,
-    "words": 4
+    "words": 4,
+    "all_words": 4
    }
   },
   "table": {
    "aql": {
     "lines": 19,
-    "words": 94
+    "words": 94,
+    "all_words": 2694
    },
    "c": {
     "lines": 26,
-    "words": 196
+    "words": 196,
+    "all_words": 196
    },
    "python": {
     "lines": 15,
-    "words": 109
+    "words": 109,
+    "all_words": 109
    }
   },
   "texts": {
    "aql": {
     "lines": 7,
-    "words": 34
+    "words": 34,
+    "all_words": 34
    },
    "c": {
-    "lines": 29,
-    "words": 208
+    "lines": 23,
+    "words": 151,
+    "all_words": 151
    },
    "python": {
     "lines": 8,
-    "words": 45
+    "words": 45,
+    "all_words": 45
    }
   },
   "words": {
    "aql": {
     "lines": 14,
-    "words": 81
+    "words": 81,
+    "all_words": 81
    },
    "c": {
     "lines": 30,
-    "words": 217
+    "words": 217,
+    "all_words": 217
    },
    "python": {
     "lines": 13,
-    "words": 89
+    "words": 89,
+    "all_words": 89
    }
   }
  }

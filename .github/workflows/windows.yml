@@ -1,0 +1,178 @@
+# Builds and tests the Windows downloads. Publishes nothing: the finished files
+# and their checksums stay with the run, and a person decides about a release.
+name: Windows downloads
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+env:
+  RUST: 1.101.0-x86_64-pc-windows-gnu
+  W64DEVKIT: 2.12.1
+  # The release that has the source of this GCC beside it.
+  SOURCE_RELEASE: v0.2.0
+
+defaults:
+  run:
+    shell: powershell
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Get Rust, GCC and VS Code
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          # Cargo writes to the error stream, which is not a failure.
+          $ErrorActionPreference = 'Continue'
+          rustup toolchain install $env:RUST --profile default --no-self-update
+          if ($LASTEXITCODE) { exit 1 }
+          rustup default $env:RUST
+          $ErrorActionPreference = 'Stop'
+          $kit = "$env:RUNNER_TEMP\w64devkit.exe"
+          curl.exe -sSfL -o $kit "https://github.com/skeeto/w64devkit/releases/download/v$env:W64DEVKIT/w64devkit-x64-$env:W64DEVKIT.7z.exe"
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash $kit | Format-List Hash
+          & 7z x $kit "-o$PWD\.tools" -y | Out-Null
+          Get-Content .tools\w64devkit\VERSION.txt
+          Test-Path .tools\w64devkit\bin\makensis.exe
+          $code = "$env:RUNNER_TEMP\vscode.exe"
+          curl.exe -sSfL -o $code 'https://update.code.visualstudio.com/latest/win32-x64-user/stable'
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process $code -ArgumentList '/VERYSILENT', '/NORESTART', '/MERGETASKS=!runcode' -Wait
+          "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin" | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+          "AQL_CC=$PWD\.tools\w64devkit\bin\gcc.exe" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build
+        shell: cmd
+        run: |
+          rustc -vV
+          call code.cmd --version
+          "%AQL_CC%" --version
+          cargo build --release || exit /b 1
+          mkdir dist
+          copy target\release\aql.exe dist || exit /b 1
+          cd editors\vscode
+          call npm ci || exit /b 1
+          call npm run package || exit /b 1
+          copy aql-*.vsix ..\..\dist || exit /b 1
+
+      - name: Compiler tests
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: cargo test --workspace
+
+      - name: Tests of the installed extension
+        if: ${{ !cancelled() }}
+        shell: cmd
+        working-directory: editors/vscode
+        run: node test\run.mjs --package
+
+      - name: Wizard and zip
+        id: installer
+        if: ${{ !cancelled() }}
+        run: |
+          curl.exe -sSfL --create-dirs -o "installer\out\aql-toolchain-$env:W64DEVKIT-source.zip" "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:SOURCE_RELEASE/aql-toolchain-$env:W64DEVKIT-source.zip"
+          if ($LASTEXITCODE) { exit 1 }
+          .\installer\build.ps1
+          Get-Content installer\out\SHA256SUMS.txt
+
+      - name: The compiler is the one whose source is offered
+        if: ${{ !cancelled() }}
+        run: |
+          # Every file of GCC has to be the same as in the release with the source.
+          $version = $env:SOURCE_RELEASE.TrimStart('v')
+          $old = "$env:RUNNER_TEMP\old.zip"
+          curl.exe -sSfL -o $old "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:SOURCE_RELEASE/aql-$version-windows-x64.zip"
+          if ($LASTEXITCODE) { exit 1 }
+          & 7z x $old "-o$env:RUNNER_TEMP\old" -y | Out-Null
+          function Get-Sums([string] $folder) {
+              $folder = (Resolve-Path $folder).ProviderPath
+              Get-ChildItem $folder -Recurse -File | ForEach-Object { "$((Get-FileHash $_.FullName).Hash) $($_.FullName.Substring($folder.Length))" } | Sort-Object
+          }
+          $was = @(Get-Sums "$env:RUNNER_TEMP\old\aql\toolchain")
+          $is = @(Get-Sums 'installer\build\aql\toolchain')
+          "$($was.Count) files before, $($is.Count) now"
+          $changed = @(Compare-Object $was $is)
+          if ($changed.Count) { $changed | Select-Object -First 20 | Format-Table -AutoSize; exit 1 }
+          'all the same'
+
+      - name: Installer tests, in a sandbox
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          set failed=0
+          for %%t in ("text.ps1" "account.ps1" "download.ps1" "account.ps1 -Wizard") do (
+            echo == %%~t
+            powershell -NoProfile -ExecutionPolicy Bypass -File installer\tests\%%~t || set failed=1
+          )
+          exit /b %failed%
+
+      - name: Install and uninstall on the real account
+        if: ${{ !cancelled() }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:AQL_CC = $null
+          function Get-Account([string] $name) { [Environment]::GetEnvironmentVariable($name, 'User') }
+          function Get-Extensions { @(& code.cmd --list-extensions) -match '^aql\.aql$' }
+          function Assert([string] $what, [bool] $true_) { if (-not $true_) { throw "FAILED $what" }; "ok     $what" }
+          function Test-Installed([string] $root) {
+              Assert 'on PATH' ((Get-Account 'Path') -like "*$root\bin*")
+              Assert 'extension installed' ([bool](Get-Extensions))
+              $saved = $env:PATH
+              $env:PATH = "$(Get-Account 'Path');$env:SystemRoot\System32"
+              $env:AQL_CC = Get-Account 'AQL_CC'
+              [IO.File]::WriteAllText("$env:RUNNER_TEMP\p.aql", "$(-join [char[]](0x627, 0x637, 0x628, 0x639))(6 * 7)`n")
+              $printed = & cmd.exe /d /c "aql --version && aql run `"$env:RUNNER_TEMP\p.aql`" 2>&1"
+              $env:PATH, $env:AQL_CC = $saved, $null
+              "       $($printed -join ' | ')"
+              Assert 'runs a program' ("$($printed[-1])".Trim() -eq '42')
+          }
+          $path = Get-Account 'Path'
+          function Test-Removed {
+              Assert 'PATH restored' ((Get-Account 'Path') -ceq $path)
+              Assert 'AQL_CC removed' (-not (Get-Account 'AQL_CC'))
+              Assert 'extension removed' (-not (Get-Extensions))
+          }
+
+          '== wizard'
+          $root = "$env:LOCALAPPDATA\aql-wizard"
+          $setup = (Get-Item installer\out\aql-*-setup.exe).FullName
+          Assert 'install' ((Start-Process $setup "/S /D=$root" -Wait -PassThru).ExitCode -eq 0)
+          Test-Installed $root
+          Assert 'uninstall' ((Start-Process "$root\uninstall.exe" "/S _?=$root" -Wait -PassThru).ExitCode -eq 0)
+          Test-Removed
+
+          '== zip'
+          & 7z x (Get-Item installer\out\aql-*-windows-x64.zip).FullName "-o$env:LOCALAPPDATA\aql-zip" -y | Out-Null
+          $root = "$env:LOCALAPPDATA\aql-zip\aql"
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root\setup.ps1"
+          Assert 'install' ($LASTEXITCODE -eq 0)
+          Test-Installed $root
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root\setup.ps1" -Uninstall
+          Assert 'uninstall' ($LASTEXITCODE -eq 0)
+          Test-Removed
+
+      - name: Checksums
+        if: ${{ !cancelled() && steps.installer.outcome == 'success' }}
+        run: |
+          Copy-Item installer\out\* dist
+          Remove-Item dist\SHA256SUMS.txt
+          $sums = Get-ChildItem dist -File | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" }
+          [IO.File]::WriteAllText("$PWD\dist\SHA256SUMS.txt", ($sums -join "`n") + "`n")
+          $sums
+
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.installer.outcome == 'success' }}
+        with:
+          name: aql-windows
+          path: dist
+          compression-level: 0

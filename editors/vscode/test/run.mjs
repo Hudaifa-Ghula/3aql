@@ -63,6 +63,9 @@ writeFileSync(
     "aql.compiler": compiler,
     "telemetry.telemetryLevel": "off",
     "update.mode": "none",
+    // A new VS Code opens a box about itself, on top of the text to measure.
+    "update.showPostInstallInfo": false,
+    "update.titleBar": false,
     "extensions.autoCheckUpdates": false,
     "workbench.startupEditor": "none",
     "chat.disableAIFeatures": true,

@@ -431,10 +431,12 @@ const tests = {
       await layout("aql", "right", right);
       // Letters the mouse cannot reach, and lines that were on the screen before
       // the rule came back, whose old width VS Code may still remember.
-      await until(async () => {
-        const seen = await measure("aql");
-        return seen !== undefined && seen.missed === 0 && seen.drawnAgain;
-      });
+      let seen;
+      const reached = async () => {
+        seen = await measure("aql");
+        return seen !== undefined && seen.missed.length === 0 && seen.drawnAgain;
+      };
+      await until(reached).catch(() => assert.fail(`not reached by the mouse: ${JSON.stringify(seen)}`));
       // The cursor is drawn where the text is, also on an empty line.
       for (const [line, column, from] of CURSORS) {
         editor.selection = new vscode.Selection(line, column, line, column);
@@ -847,14 +849,17 @@ function inPage(language) {
   // VS Code takes a point past the width of a line for the end of the line, and
   // otherwise asks the page which letter is there.
   const missed = lines.flatMap((line, index) =>
-    boxes[index].filter((box) => {
+    boxes[index].flatMap((box) => {
       const [x, y] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
       const start = line.getBoundingClientRect().left;
       const found = document.caretRangeFromPoint(x, y)?.startContainer;
       const reached = x - start < line.firstChild.offsetWidth;
-      return !reached || found?.nodeType !== Node.TEXT_NODE || !line.contains(found);
+      if (reached && found?.nodeType === Node.TEXT_NODE && line.contains(found)) {
+        return [];
+      }
+      return { index, x, y, reached, above: document.elementFromPoint(x, y)?.className };
     }),
-  ).length;
+  );
   const padding = parseFloat(getComputedStyle(lines[0]).paddingRight);
   const cursor = editor.querySelector(".cursors-layer .cursor").getBoundingClientRect();
   return {

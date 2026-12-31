@@ -38,6 +38,8 @@ powershell -ExecutionPolicy Bypass -File installer\tests\account.ps1 -Wizard
 
 `build.ps1` takes `aql.exe` and the newest extension from `dist` and GCC and the wizard maker (NSIS) from `.tools\w64devkit`. It downloads nothing. The tests work in a sandbox and check at the end that the real account is unchanged.
 
+GitHub does the same after every change on `main` (`.github/workflows/windows.yml`), with all tests of the compiler and the extension, on a new Windows machine. It publishes nothing: the finished files are under `aql-windows` in the run.
+
 Upload everything in `installer\out` to the release. `install.ps1` needs the zip and `SHA256SUMS.txt` under those names. It takes the newest release that has both, pre-releases included, so releases with only the extension don't affect it.
 
 **The source of GCC must be on the same release page.** GCC and binutils are under the GPL, which allows including them if their complete source is offered as well. `licenses\THIRD-PARTY.txt` promises it in `aql-toolchain-<w64devkit version>-source.zip`. `installer\source.ps1` makes that file: it downloads about 150 MB from the addresses in w64devkit's `Dockerfile`, checks them against the SHA-256 values there, and adds the build script and patches. It only changes when w64devkit does. This is a reading of the licence, not legal advice.

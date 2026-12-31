@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo.svg" alt="عقل" width="176">
+  </picture>
+</p>
+
 <div dir="rtl">
 
 # عقل (3aql)

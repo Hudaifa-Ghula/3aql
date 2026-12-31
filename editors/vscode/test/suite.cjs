@@ -501,6 +501,20 @@ const tests = {
     }
   },
 
+  async "shows its own icon beside a file, in dark and light"() {
+    await open("أيقونة.aql", "اطبع(1)\n");
+    const window = vscode.workspace.getConfiguration("workbench");
+    try {
+      for (const kind of ["Dark", "Light"]) {
+        await window.update("colorTheme", `Default ${kind} Modern`, vscode.ConfigurationTarget.Global);
+        const image = `aql-file-${kind.toLowerCase()}.svg`;
+        await until(async () => (await inWorkbench(tabIcon))?.includes(image));
+      }
+    } finally {
+      await window.update("colorTheme", undefined, vscode.ConfigurationTarget.Global);
+    }
+  },
+
   async "finds aql in an ordinary terminal"() {
     const terminal = vscode.window.createTerminal({ name: "عادية" });
     terminal.show();
@@ -712,6 +726,12 @@ async function inWorkbench(read, ...values) {
   socket.close();
   assert.equal(result.exceptionDetails, undefined, JSON.stringify(result));
   return result.result.value ?? undefined;
+}
+
+/** The picture in the tab of the open file. Runs in the page. */
+function tabIcon() {
+  const label = document.querySelector(".tab.active .monaco-icon-label");
+  return label && getComputedStyle(label, "::before").backgroundImage;
 }
 
 /** Where the text of each row of the terminal is. Runs in the page. */

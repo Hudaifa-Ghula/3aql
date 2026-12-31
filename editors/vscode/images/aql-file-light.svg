@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <mask id="ain">
+    <path fill="#fff" d="M0 0H16V16H0Z"/>
+    <path fill="#000" d="M6 3H11V5H6ZM6 5H8V6H6ZM4 6H10V8H4ZM4 8H6V10H4ZM4 10H11V12H4Z"/>
+  </mask>
+  <path fill="#123C42" mask="url(#ain)" d="M8 0L10.34 2.34L13.66 2.34L13.66 5.66L16 8L13.66 10.34L13.66 13.66L10.34 13.66L8 16L5.66 13.66L2.34 13.66L2.34 10.34L0 8L2.34 5.66L2.34 2.34L5.66 2.34Z"/>
+</svg>

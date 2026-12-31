@@ -4,6 +4,7 @@
   "description": "دعم لغة عقل: تلوين وإكمال وأخطاء بالعربية وتشغيل. Support for the 3aql language.",
   "version": "0.5.0",
   "license": "MIT",
+  "icon": "images/icon.png",
   "publisher": "aql",
   "private": true,
   "engines": {
@@ -37,7 +38,11 @@
         "extensions": [
           ".aql"
         ],
-        "configuration": "./language-configuration.json"
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./images/aql-file-light.svg",
+          "dark": "./images/aql-file-dark.svg"
+        }
       }
     ],
     "grammars": [

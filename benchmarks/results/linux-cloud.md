@@ -23,7 +23,7 @@ Made by `benchmarks/report.py`. What the numbers mean, and what they don't: [ben
 | Measured runs of each program | 12 |
 | Runs before them that are not counted | 1 |
 | Note | shared cloud machine |
-| Measured again | `parse_always` and `assign`, the same day. In the full run other work on the machine disturbed them. They were repeated until the middle half of every language stayed within 10% |
+| Measured again | `parse_always` and `assign`, the same day. In the full run their Python times were far apart, probably because of other work on the shared machine. They were repeated until the middle half of every language stayed within 10% |
 
 ## Whole program
 

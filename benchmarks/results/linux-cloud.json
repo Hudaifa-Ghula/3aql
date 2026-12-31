@@ -13,7 +13,7 @@
   "rounds": 12,
   "warmups": 1,
   "note": "shared cloud machine",
-  "remeasured": "`parse_always` and `assign`, the same day. In the full run other work on the machine disturbed them. They were repeated until the middle half of every language stayed within 10%"
+  "remeasured": "`parse_always` and `assign`, the same day. In the full run their Python times were far apart, probably because of other work on the shared machine. They were repeated until the middle half of every language stayed within 10%"
  },
  "programs": {
   "integers": {
